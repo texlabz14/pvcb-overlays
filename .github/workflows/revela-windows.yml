@@ -1,0 +1,44 @@
+name: Revela para Windows
+
+on:
+  push:
+    paths:
+      - "revela-app/**"
+      - ".github/workflows/revela-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: revela-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: revela-app/src-tauri
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Construir o instalador
+        run: npx --yes @tauri-apps/cli@2 build --bundles nsis
+      - name: Guardar o instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: Revela-instalador-Windows
+          path: revela-app/src-tauri/target/release/bundle/nsis/*.exe
+      - name: Publicar em Releases (revela-latest)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          EXE=$(ls src-tauri/target/release/bundle/nsis/*.exe | head -1)
+          gh release delete revela-latest --yes --cleanup-tag || true
+          gh release create revela-latest "$EXE" --prerelease --target "$GITHUB_SHA" \
+            --title "Revela (última versão)" \
+            --notes "Instalador do Revela para Windows, gerado a partir do commit $GITHUB_SHA."

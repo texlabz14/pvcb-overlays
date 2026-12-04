@@ -1,0 +1,390 @@
+// Revela: importar, escolher e organizar fotos RAW (uso pessoal).
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use base64::Engine;
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_dialog::DialogExt;
+
+mod raw;
+use raw::{analyze_file, cache_key, err, find_jpegs, orient, save_jpeg, xmp, Analysis, Res};
+
+const PHOTO_EXT: &[&str] = &[
+    "cr3", "cr2", "crw", "dng", "arw", "nef", "nrw", "raf", "orf", "rw2", "jpg", "jpeg",
+];
+
+
+/* ------------------------------------------------------------------ files */
+
+fn is_photo(p: &Path) -> bool {
+    let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if name.starts_with("._") {
+        return false;
+    }
+    p.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| PHOTO_EXT.contains(&e.to_ascii_lowercase().as_str()))
+        .unwrap_or(false)
+}
+
+fn walk(dir: &Path, out: &mut Vec<PathBuf>, depth: u32) {
+    if depth > 8 {
+        return;
+    }
+    if let Ok(rd) = fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, out, depth + 1);
+            } else if is_photo(&p) {
+                out.push(p);
+            }
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct Listed {
+    path: String,
+    name: String,
+    size: u64,
+    modified: i64,
+}
+
+fn millis(t: std::time::SystemTime) -> i64 {
+    t.duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+#[tauri::command]
+async fn list_photos(dir: String) -> Res<Vec<Listed>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut v = Vec::new();
+        walk(Path::new(&dir), &mut v, 0);
+        let mut out: Vec<Listed> = v
+            .into_iter()
+            .filter_map(|p| {
+                let m = fs::metadata(&p).ok()?;
+                Some(Listed {
+                    name: p.file_name()?.to_string_lossy().into_owned(),
+                    size: m.len(),
+                    modified: m.modified().map(millis).unwrap_or(0),
+                    path: p.to_string_lossy().into_owned(),
+                })
+            })
+            .collect();
+        out.sort_by(|a, b| a.name.cmp(&b.name));
+        out
+    })
+    .await
+    .map_err(err)
+}
+
+fn cache_dir(app: &AppHandle) -> Res<PathBuf> {
+    let d = app.path().app_cache_dir().map_err(err)?.join("previews");
+    fs::create_dir_all(&d).map_err(err)?;
+    Ok(d)
+}
+
+#[tauri::command]
+async fn analyze(app: AppHandle, path: String, size: u64, modified: i64) -> Res<Analysis> {
+    let dir = cache_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || analyze_file(&dir, &path, size, modified))
+        .await
+        .map_err(err)?
+}
+
+/// Full-size embedded JPEG, for comparing and the full-screen view.
+#[tauri::command]
+async fn full_preview(app: AppHandle, path: String, size: u64, modified: i64, rot: u32) -> Res<Option<String>> {
+    let dir = cache_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let dest = dir.join(format!("{}-full.jpg", cache_key(&path, size, modified)));
+        if dest.exists() {
+            return Ok(Some(dest.to_string_lossy().into_owned()));
+        }
+        let buf = fs::read(&path).map_err(err)?;
+        let Some(j) = find_jpegs(&buf).into_iter().max_by_key(|j| j.w * j.h) else { return Ok(None) };
+        let bytes = &buf[j.off..j.off + j.len];
+        if rot <= 1 {
+            fs::write(&dest, bytes).map_err(err)?;
+        } else {
+            let img = image::load_from_memory_with_format(bytes, image::ImageFormat::Jpeg).map_err(err)?;
+            save_jpeg(&orient(img, rot), &dest, 92)?;
+        }
+        Ok(Some(dest.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(err)?
+}
+
+/// Cached previews as data URLs, so the share image's canvas stays exportable.
+#[tauri::command]
+async fn preview_data_url(app: AppHandle, path: String) -> Res<String> {
+    let dir = cache_dir(&app)?;
+    let p = PathBuf::from(&path);
+    if !p.starts_with(&dir) {
+        return Err("caminho fora da cache".into());
+    }
+    let b = fs::read(p).map_err(err)?;
+    Ok(format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(b)))
+}
+
+/* ---------------------------------------------------------------- import */
+
+#[derive(Deserialize)]
+struct Item {
+    path: String,
+    name: String,
+    date: String, // YYYY-MM-DD...
+    rating: i32,
+    pick: bool,
+    rej: bool,
+}
+
+#[derive(Serialize, Clone)]
+struct Progress {
+    done: usize,
+    total: usize,
+    name: String,
+}
+
+#[derive(Serialize)]
+struct ImportResult {
+    copied: usize,
+    skipped: usize,
+    errors: Vec<String>,
+    folders: Vec<String>,
+}
+
+fn import_one(it: &Item, dest: &Path, mv: bool, label: &str) -> Res<(bool, PathBuf)> {
+    let d = &it.date;
+    if d.len() < 10 {
+        return Err(format!("{}: data desconhecida", it.name));
+    }
+    let folder = dest.join(&d[0..4]).join(format!("{}-{}-{}", &d[8..10], &d[5..7], &d[0..4]));
+    fs::create_dir_all(&folder).map_err(err)?;
+    let src = Path::new(&it.path);
+    let src_len = fs::metadata(src).map_err(err)?.len();
+    let mut target = folder.join(&it.name);
+    let mut skipped = false;
+    if target.exists() {
+        if fs::metadata(&target).map(|m| m.len()).unwrap_or(0) == src_len {
+            skipped = true; // the same photo was already imported
+        } else {
+            let stem = Path::new(&it.name).file_stem().and_then(|s| s.to_str()).unwrap_or("foto").to_string();
+            let ext = Path::new(&it.name).extension().and_then(|s| s.to_str()).unwrap_or("").to_string();
+            let mut n = 1;
+            while target.exists() {
+                target = folder.join(format!("{stem}_{n}.{ext}"));
+                n += 1;
+            }
+        }
+    }
+    if !skipped {
+        fs::copy(src, &target).map_err(|e| format!("{}: {e}", it.name))?;
+        if fs::metadata(&target).map(|m| m.len()).unwrap_or(0) != src_len {
+            return Err(format!("{}: a cópia ficou incompleta", it.name));
+        }
+    }
+    let is_jpeg = target.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg")).unwrap_or(false);
+    if !is_jpeg {
+        let rating = if it.rej { -1 } else { it.rating.clamp(0, 5) };
+        let lab = if it.pick && !label.trim().is_empty() { Some(label.trim()) } else { None };
+        fs::write(target.with_extension("xmp"), xmp(rating, lab)).map_err(err)?;
+    }
+    if mv && !skipped {
+        fs::remove_file(src).map_err(|e| format!("{}: copiada mas não apagada do cartão ({e})", it.name))?;
+    }
+    Ok((skipped, folder))
+}
+
+#[tauri::command]
+async fn import_photos(app: AppHandle, items: Vec<Item>, dest: String, mode: String, label: String) -> Res<ImportResult> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dest = PathBuf::from(dest);
+        let mv = mode == "move";
+        let total = items.len();
+        let mut r = ImportResult { copied: 0, skipped: 0, errors: vec![], folders: vec![] };
+        for (i, it) in items.iter().enumerate() {
+            let _ = app.emit("import-progress", Progress { done: i, total, name: it.name.clone() });
+            match import_one(it, &dest, mv, &label) {
+                Ok((skipped, folder)) => {
+                    if skipped { r.skipped += 1 } else { r.copied += 1 }
+                    let f = folder.to_string_lossy().into_owned();
+                    if !r.folders.contains(&f) {
+                        r.folders.push(f);
+                    }
+                }
+                Err(e) => r.errors.push(e),
+            }
+        }
+        let _ = app.emit("import-progress", Progress { done: total, total, name: String::new() });
+        r
+    })
+    .await
+    .map_err(err)
+}
+
+/* ------------------------------------------------------------ the card */
+
+#[derive(Default)]
+struct Cards(Mutex<Vec<Card>>);
+
+#[derive(Serialize, Clone, PartialEq)]
+struct Card {
+    root: String,
+    dcim: String,
+    count: usize,
+}
+
+#[cfg(windows)]
+fn scan_cards() -> Vec<Card> {
+    let mut out = vec![];
+    for l in b'D'..=b'Z' {
+        let root = format!("{}:\\", l as char);
+        let dcim = PathBuf::from(&root).join("DCIM");
+        if dcim.is_dir() {
+            let mut v = vec![];
+            walk(&dcim, &mut v, 0);
+            out.push(Card { root, dcim: dcim.to_string_lossy().into_owned(), count: v.len() });
+        }
+    }
+    out
+}
+
+#[cfg(not(windows))]
+fn scan_cards() -> Vec<Card> {
+    vec![]
+}
+
+fn watch_cards(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut last: Vec<String> = vec![];
+        loop {
+            let now = scan_cards();
+            let roots: Vec<String> = now.iter().map(|c| c.root.clone()).collect();
+            if roots != last {
+                last = roots;
+                if let Some(s) = app.try_state::<Cards>() {
+                    *s.0.lock().unwrap() = now.clone();
+                }
+                let _ = app.emit("cards", now);
+            }
+            std::thread::sleep(Duration::from_secs(2));
+        }
+    });
+}
+
+#[tauri::command]
+fn cards(state: State<Cards>) -> Vec<Card> {
+    state.0.lock().unwrap().clone()
+}
+
+#[tauri::command]
+async fn eject(root: String) -> Res<()> {
+    let letter = root.chars().next().filter(|c| c.is_ascii_alphabetic()).ok_or("unidade inválida")?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let script = format!("(New-Object -ComObject Shell.Application).Namespace(17).ParseName('{letter}:').InvokeVerb('Eject')");
+        std::process::Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+            .creation_flags(0x0800_0000)
+            .status()
+            .map_err(err)?;
+        std::thread::sleep(Duration::from_millis(1500));
+        if PathBuf::from(format!("{letter}:\\DCIM")).exists() {
+            return Err("O Windows não ejetou o cartão (pode haver um ficheiro aberto).".into());
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = letter;
+    Ok(())
+}
+
+/* ------------------------------------------- dialogs, storage, explorer */
+
+#[tauri::command]
+async fn pick_folder(app: AppHandle, title: String) -> Option<String> {
+    app.dialog().file().set_title(title).blocking_pick_folder().map(|p| p.to_string())
+}
+
+#[tauri::command]
+async fn save_png(app: AppHandle, data_url: String, name: String) -> Res<bool> {
+    let Some(path) = app.dialog().file().set_title("Guardar imagem").set_file_name(&name).add_filter("PNG", &["png"]).blocking_save_file() else {
+        return Ok(false);
+    };
+    let b64 = data_url.split(',').nth(1).ok_or("imagem inválida")?;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(b64).map_err(err)?;
+    fs::write(path.to_string(), bytes).map_err(err)?;
+    Ok(true)
+}
+
+fn store_path(app: &AppHandle, name: &str) -> Res<PathBuf> {
+    if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return Err("nome inválido".into());
+    }
+    let d = app.path().app_data_dir().map_err(err)?;
+    fs::create_dir_all(&d).map_err(err)?;
+    Ok(d.join(format!("{name}.json")))
+}
+
+#[tauri::command]
+fn load_json(app: AppHandle, name: String) -> Res<Option<String>> {
+    Ok(fs::read_to_string(store_path(&app, &name)?).ok())
+}
+
+#[tauri::command]
+fn save_json(app: AppHandle, name: String, data: String) -> Res<()> {
+    let p = store_path(&app, &name)?;
+    let tmp = p.with_extension("tmp");
+    fs::write(&tmp, data).map_err(err)?;
+    fs::rename(tmp, p).map_err(err)
+}
+
+#[tauri::command]
+fn open_in_explorer(path: String) -> Res<()> {
+    #[cfg(windows)]
+    std::process::Command::new("explorer").arg(&path).spawn().map_err(err)?;
+    #[cfg(not(windows))]
+    let _ = path;
+    Ok(())
+}
+
+fn main() {
+    #[cfg(windows)]
+    unsafe {
+        // No "insert a disk" pop-ups when an empty card reader is checked.
+        use windows_sys::Win32::System::Diagnostics::Debug::{SetErrorMode, SEM_FAILCRITICALERRORS, SEM_NOOPENFILEERRORBOX};
+        SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX);
+    }
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(Cards::default())
+        .setup(|app| {
+            watch_cards(app.handle().clone());
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            list_photos,
+            analyze,
+            full_preview,
+            preview_data_url,
+            import_photos,
+            cards,
+            eject,
+            pick_folder,
+            save_png,
+            load_json,
+            save_json,
+            open_in_explorer
+        ])
+        .run(tauri::generate_context!())
+        .expect("erro ao iniciar o Revela");
+}
