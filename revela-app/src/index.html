@@ -203,6 +203,11 @@ td button{border:0;background:none;color:var(--mut);text-decoration:underline;pa
     <label class="chk"><input type="checkbox" id="s-only"> Importar só as fotos escolhidas</label>
     <label class="chk"><input type="checkbox" id="s-eject"> Ejetar o cartão quando a importação acabar sem erros</label>
     <label class="f">Etiqueta de cor das escolhidas no Lightroom Classic (tem de ser igual ao nome no teu Lightroom, ex.: Verde ou Green; vazio = sem etiqueta)<input type="text" id="s-label"></label>
+    <h2 style="font-size:24px;margin:18px 0 0">Escolher no iPhone</h2>
+    <label class="f">Pasta de chegada: para onde as fotos chegam sozinhas (Image Transfer Utility 2 da Canon, iCloud Drive ou OneDrive)<div class="path"><code id="s-inbox">ainda não escolhida</code><button class="btn" id="s-inpick">Escolher…</button></div></label>
+    <label class="chk"><input type="checkbox" id="s-remote"> Deixar o iPhone ligar-se ao Revela para escolher as fotos</label>
+    <label class="chk"><input type="checkbox" id="s-awake"> Não deixar o PC adormecer enquanto houver pasta de chegada</label>
+    <div class="panel" id="s-rinfo" hidden></div>
     <p class="note">As estrelas ficam num ficheiro .xmp ao lado de cada RAW. As rejeitadas levam a marca de rejeitada do Lightroom. Os JPEG não levam .xmp, porque o Lightroom o ignora.</p>
   </div>
 </section>
@@ -237,13 +242,13 @@ const WAIT='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.o
 const NOPREV='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"><rect width="300" height="200" fill="#262624"/><text x="150" y="105" fill="#a29f98" font-family="Segoe UI,sans-serif" font-size="16" text-anchor="middle">Sem pré-visualização</text></svg>');
 
 /* ---------- storage ---------- */
-let cfg={dest:'',move:false,onlyPicks:true,gap:3,autoEject:true,label:'Verde'};
+let cfg={dest:'',move:false,onlyPicks:true,gap:3,autoEject:true,label:'Verde',inbox:'',remote:false,pin:'',keepAwake:true};
 let lib={events:[],photos:[],next:1};
 const saveCfg=()=>invoke('save_json',{name:'settings',data:JSON.stringify(cfg)}).catch(e=>toast('Não foi possível guardar as definições: '+e));
 const saveLib=()=>invoke('save_json',{name:'library',data:JSON.stringify(lib)}).catch(e=>toast('Não foi possível guardar a biblioteca: '+e));
 
 /* ---------- session ---------- */
-const S={files:[],cur:0,filter:'all',name:'',cmp:[],cmpOpen:false,zoom:null,hist:[],token:0,card:null,cards:[],busy:false,loading:false};
+const S={files:[],cur:0,filter:'all',name:'',cmp:[],cmpOpen:false,zoom:null,hist:[],token:0,card:null,cards:[],busy:false,loading:false,inbox:false,inboxCount:0};
 function camName(m){const mk=(m.make||'').split(' ')[0],mo=m.model||'';if(!mo)return mk;return mo.toLowerCase().startsWith(mk.toLowerCase())?mo:`${mk} ${mo}`.trim()}
 async function openFolder(dir,card){
   if(S.busy)return;
@@ -252,7 +257,7 @@ async function openFolder(dir,card){
   if(!list.length){toast('Não encontrei fotos (RAW ou JPEG) nessa pasta.');return}
   const tok=++S.token;
   S.files=list.map(l=>({...l,url:'',rating:0,pick:false,rej:false,date:new Date(l.modified),key:dkey(new Date(l.modified)),orient:1,pending:true}));
-  S.cur=0;S.cmp=[];S.hist=[];S.cmpOpen=false;S.filter='all';S.card=card||null;
+  S.cur=0;S.cmp=[];S.hist=[];S.cmpOpen=false;S.filter='all';S.card=card||null;S.inbox=false;
   S.name='';$('#evname').value='';$('#evname').placeholder='Nome do evento (ex.: Passeio no Gerês)';
   for(const x of $('#filt').children)x.setAttribute('aria-pressed',x.dataset.f==='all');
   location.hash='#importar';route();renderCull();
@@ -274,14 +279,46 @@ async function openFolder(dir,card){
   await Promise.all([0,1,2,3].map(work));
   if(tok!==S.token)return;
   S.loading=false;$('#prog').hidden=true;
-  const curPath=S.files[S.cur]?.path;
-  S.files.sort((a,b)=>a.date-b.date||a.name.localeCompare(b.name));
-  S.cur=Math.max(0,S.files.findIndex(f=>f.path===curPath));
-  const v=S.files.map(f=>f.sharp).filter(x=>x!=null).sort((a,b)=>a-b),med=v[Math.floor(v.length/2)]||0;
-  S.files.forEach(f=>{f.blur=f.sharp!=null&&med>0&&f.sharp<med*.35;f.score=f.sharp!=null&&med?Math.min(100,Math.round(f.sharp/med*50)):null});
-  if(!S.name){const d=S.files[0].date;S.name='';$('#evname').placeholder=`Sessão de ${dstr(d)}`}
+  finishSession();
   renderCull();
 }
+function finishSession(){
+  const curPath=S.files[S.cur]?.path,cmp=S.cmp.map(i=>S.files[i]?.path);
+  S.files.sort((a,b)=>a.date-b.date||a.name.localeCompare(b.name));
+  S.cur=Math.max(0,S.files.findIndex(f=>f.path===curPath));
+  S.cmp=cmp.map(p=>S.files.findIndex(f=>f.path===p)).filter(i=>i>=0);if(S.cmp.length<2)S.cmpOpen=false;
+  const v=S.files.map(f=>f.sharp).filter(x=>x!=null).sort((a,b)=>a-b),med=v[Math.floor(v.length/2)]||0;
+  S.files.forEach(f=>{f.blur=f.sharp!=null&&med>0&&f.sharp<med*.35;f.score=f.sharp!=null&&med?Math.min(100,Math.round(f.sharp/med*50)):null});
+  if(!S.name&&S.files.length){$('#evname').placeholder=`Sessão de ${dstr(S.files[0].date)}`}
+}
+
+/* ---------- arrivals folder (fotos que chegam sozinhas; o iPhone escolhe) ---------- */
+function fromInbox(p){
+  const a=p.analysis,m=a.meta,d=m.date?parseKey(m.date):new Date(p.modified);
+  return{path:p.path,name:p.name,size:p.size,modified:p.modified,cam:camName(m),lens:m.lens,iso:m.iso,f:m.f,ss:m.ss,fl:Math.round(m.fl),orient:m.orient||1,sharp:a.sharp,preview:a.preview,url:a.preview?fsrc(a.preview):NOPREV,date:d,key:m.date||dkey(d),rating:p.rating,pick:p.pick,rej:p.rej,pending:false};
+}
+async function openInbox(){
+  if(S.busy)return false;
+  const list=await invoke('inbox_list').catch(()=>[]);
+  if(!list.length){toast('Não há fotos novas na pasta de chegada.');return false}
+  S.token++;S.inbox=true;S.card=null;S.loading=false;$('#prog').hidden=true;
+  S.files=list.map(fromInbox);S.cur=0;S.cmp=[];S.hist=[];S.cmpOpen=false;S.filter='all';
+  S.name='';$('#evname').value='';
+  for(const x of $('#filt').children)x.setAttribute('aria-pressed',x.dataset.f==='all');
+  finishSession();location.hash='#importar';route();renderCull();return true;
+}
+let it=0;
+function inboxChanged(){clearTimeout(it);it=setTimeout(async()=>{
+  const list=await invoke('inbox_list').catch(()=>null);if(!list)return;
+  S.inboxCount=list.length;
+  if(S.inbox&&!S.busy){
+    const by=new Map(S.files.map(f=>[f.path,f]));
+    S.files=list.map(p=>{const f=by.get(p.path);if(f){f.rating=p.rating;f.pick=p.pick;f.rej=p.rej;return f}return fromInbox(p)});
+    if(!S.files.length)S.inbox=false;
+    finishSession();renderCull();
+  }else renderEmpty();
+},300)}
+const syncMark=f=>{if(S.inbox)invoke('inbox_mark',{path:f.path,rating:f.rating,pick:f.pick,rej:f.rej}).catch(()=>{})};
 let lt=0;function later(){if(lt)return;lt=setTimeout(()=>{lt=0;renderCull()},350)}
 
 /* ---------- culling view ---------- */
@@ -337,8 +374,9 @@ function renderCull(){
   renderSheet();renderLoupe();renderBar();renderCmp();
 }
 function renderEmpty(){
-  $('#emptyacts').innerHTML=(S.cards.map((c,i)=>`<button class="btn pri" data-card="${i}">Abrir cartão ${esc(c.root)} (${nf(c.count)} fotos)</button>`).join(''))+'<button class="btn" data-open>Escolher pasta…</button>';
-  $('#cardchip').innerHTML=S.cards.length&&(S.files.length||location.hash!=='#importar')?`<div class="chip"><span>Cartão <b>${esc(S.cards[0].root)}</b> · ${nf(S.cards[0].count)} fotos</span><button class="btn" data-card="0">Abrir</button></div>`:'';
+  const ib=cfg.inbox&&S.inboxCount?`<button class="btn pri" data-inbox>Pasta de chegada (${pl(S.inboxCount,'foto nova','fotos novas')})</button>`:'';
+  $('#emptyacts').innerHTML=ib+(S.cards.map((c,i)=>`<button class="btn pri" data-card="${i}">Abrir cartão ${esc(c.root)} (${nf(c.count)} fotos)</button>`).join(''))+'<button class="btn" data-open>Escolher pasta…</button>';
+  $('#cardchip').innerHTML=S.cards.length&&(S.files.length||location.hash!=='#importar')?`<div class="chip"><span>Cartão <b>${esc(S.cards[0].root)}</b> · ${nf(S.cards[0].count)} fotos</span><button class="btn" data-card="0">Abrir</button></div>`:(!S.inbox&&cfg.inbox&&S.inboxCount&&S.files.length?`<div class="chip"><span>Chegaram <b>${pl(S.inboxCount,'foto','fotos')}</b></span><button class="btn" data-inbox>Abrir</button></div>`:'');
 }
 async function full(f){
   if(f.full||f.fullLoading)return f.full;f.fullLoading=true;
@@ -346,9 +384,9 @@ async function full(f){
   f.fullLoading=false;return f.full;
 }
 function setCur(i){S.cur=Math.max(0,Math.min(S.files.length-1,i));renderSheet();renderLoupe();document.querySelector(`.th[data-i="${S.cur}"]`)?.scrollIntoView({block:'nearest'})}
-function editAt(i,fn){const f=S.files[i];if(!f)return;S.hist.push({i,rating:f.rating,pick:f.pick,rej:f.rej});if(S.hist.length>500)S.hist.shift();fn(f);renderCull()}
+function editAt(i,fn){const f=S.files[i];if(!f)return;S.hist.push({i,rating:f.rating,pick:f.pick,rej:f.rej});if(S.hist.length>500)S.hist.shift();fn(f);syncMark(f);renderCull()}
 const edit=fn=>editAt(S.cur,fn);
-function undo(){const h=S.hist.pop();if(!h)return toast('Nada para desfazer.');Object.assign(S.files[h.i],{rating:h.rating,pick:h.pick,rej:h.rej});S.cur=h.i;renderCull()}
+function undo(){const h=S.hist.pop();if(!h)return toast('Nada para desfazer.');Object.assign(S.files[h.i],{rating:h.rating,pick:h.pick,rej:h.rej});syncMark(S.files[h.i]);S.cur=h.i;renderCull()}
 function toggleCmp(i){const c=S.cmp.indexOf(i);if(c>=0)S.cmp.splice(c,1);else{if(S.cmp.length>=4)return toast('Podes comparar até 4 fotos de cada vez.');S.cmp.push(i)}renderCull()}
 function openCmp(list){
   if(list)S.cmp=list.slice(0,4);if(S.cmp.length<2)return;
@@ -366,6 +404,7 @@ function keepOnly(n){const i=S.cmp[n];if(i==null)return;S.cmp.forEach(j=>editAt(
 document.addEventListener('click',e=>{
   const c=e.target.closest('[data-card]');if(c){const card=S.cards[+c.dataset.card];if(card)openFolder(card.dcim,card);return}
   if(e.target.closest('[data-open]'))pickAndOpen();
+  if(e.target.closest('[data-inbox]'))openInbox();
 });
 async function pickAndOpen(){const d=await invoke('pick_folder',{title:'Escolhe a pasta com as fotos'});if(d)openFolder(d,S.cards.find(c=>d.toUpperCase().startsWith(c.root.toUpperCase()))||null)}
 $('#bopen').addEventListener('click',pickAndOpen);
@@ -417,14 +456,15 @@ document.addEventListener('keydown',e=>{
 let tt;function toast(t){$('#toast').textContent=t;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,6000)}
 
 /* ---------- import ---------- */
-async function doImport(){
-  const take=takeList();if(!take.length||S.busy)return;
+async function doImport(remote=false){
+  const take=takeList();if(!take.length||S.busy)return false;
+  if(!cfg.dest&&remote)return false;
   if(!cfg.dest){const d=await invoke('pick_folder',{title:'Onde queres guardar as fotos?'});if(!d)return;cfg.dest=d;saveCfg();renderSettings()}
   S.busy=true;renderBar();
   const un=await listen('import-progress',ev=>{const p=ev.payload,b=$('#go');if(b)b.textContent=`A importar ${p.done} de ${p.total}…`});
   let r;
   try{r=await invoke('import_photos',{items:take.map(f=>({path:f.path,name:f.name,date:f.key,rating:f.rating,pick:f.pick,rej:f.rej})),dest:cfg.dest,mode:cfg.move?'move':'copy',label:cfg.label||''})}
-  catch(e){un();S.busy=false;renderBar();toast('A importação falhou: '+e);return}
+  catch(e){un();S.busy=false;renderBar();toast('A importação falhou: '+e);if(S.inbox)invoke('inbox_import_finished',{summary:{ok:false,text:'falhou: '+e}});return true}
   un();S.busy=false;
   const failed=new Set(r.errors.map(x=>x.split(':')[0]));
   const ok=take.filter(f=>!failed.has(f.name));
@@ -435,6 +475,11 @@ async function doImport(){
     lib.events.push({id:evId,name,date:first.key.slice(0,10),n:ok.length,cover:(ok.find(f=>f.rating>=4&&!f.blur&&f.preview)||ok.find(f=>f.preview)||{}).preview||''});
     ok.forEach(f=>lib.photos.push({e:evId,y:f.date.getFullYear(),m:f.date.getMonth(),cam:f.cam||'Desconhecida',lens:f.lens||'Desconhecida',iso:f.iso||0,f:f.f?+(+f.f).toFixed(1):0,fl:f.fl||0}));
     await saveLib();
+  }
+  const wasInbox=S.inbox;
+  if(wasInbox){
+    await invoke('inbox_done',{paths:ok.map(f=>f.path)}).catch(()=>{});
+    invoke('inbox_import_finished',{summary:{ok:!r.errors.length,text:`${pl(r.copied,'foto importada','fotos importadas')}${r.skipped?`, ${r.skipped} já existiam`:''}${r.errors.length?`, ${r.errors.length} com erro`:''} (${new Date().toLocaleString('pt-PT',{dateStyle:'short',timeStyle:'short'})})`}}).catch(()=>{});
   }
   let ej='';
   if(cfg.autoEject&&S.card&&!r.errors.length){try{await invoke('eject',{root:S.card.root});ej='Cartão ejetado: já o podes tirar.'}catch(e){ej='Não ejetei o cartão: '+e}}
@@ -448,11 +493,13 @@ async function doImport(){
   $('#dlg').onclick=e=>{
     const x=e.target.closest('[data-ex]');if(x){invoke('open_in_explorer',{path:r.folders[+x.dataset.ex]});return}
     const d=e.target.closest('[data-done]');if(!d)return;$('#dlg').hidden=true;
-    if(d.dataset.done==='clear'||ej.startsWith('Cartão ejetado')){S.files=[];S.token++;S.card=null}
+    if(d.dataset.done==='clear'||ej.startsWith('Cartão ejetado')){S.files=[];S.token++;S.card=null;S.inbox=false}
     if(d.dataset.done==='stats'&&evId!=null){fillScopes();$('#scope').value=String(evId);location.hash='#estatisticas'}
     renderCull();
   };
+  if(wasInbox)inboxChanged();
   renderCull();
+  return true;
 }
 
 /* ---------- stats ---------- */
@@ -533,6 +580,7 @@ $('#dl').addEventListener('click',async()=>{
 function renderSettings(){
   $('#s-dest').textContent=cfg.dest||'ainda não escolhida';
   for(const b of $('#s-mode').children)b.setAttribute('aria-pressed',(b.dataset.m==='move')===cfg.move);
+  $('#s-inbox').textContent=cfg.inbox||'ainda não escolhida';$('#s-remote').checked=cfg.remote;$('#s-awake').checked=cfg.keepAwake;
   $('#s-only').checked=cfg.onlyPicks;$('#s-eject').checked=cfg.autoEject;$('#s-label').value=cfg.label;$('#gap').value=String(cfg.gap);
 }
 $('#s-pick').addEventListener('click',async()=>{const d=await invoke('pick_folder',{title:'Pasta onde guardar as fotos'});if(d){cfg.dest=d;saveCfg();renderSettings()}});
@@ -540,6 +588,26 @@ $('#s-mode').addEventListener('click',e=>{const b=e.target.closest('button');if(
 $('#s-only').addEventListener('change',e=>{cfg.onlyPicks=e.target.checked;saveCfg()});
 $('#s-eject').addEventListener('change',e=>{cfg.autoEject=e.target.checked;saveCfg()});
 $('#s-label').addEventListener('change',e=>{cfg.label=e.target.value.trim();saveCfg()});
+async function pushInbox(){
+  if(cfg.remote&&!cfg.pin)cfg.pin=await invoke('new_pin');
+  await invoke('inbox_configure',{cfg:{folder:cfg.inbox,remote:cfg.remote,port:8737,pin:cfg.pin,keep_awake:cfg.keepAwake}}).catch(e=>toast('Erro: '+e));
+  inboxChanged();renderRemote();
+}
+async function renderRemote(){
+  const box=$('#s-rinfo');if(!cfg.remote){box.hidden=true;return}
+  box.hidden=false;box.innerHTML='<p class="note">A preparar…</p>';
+  const i=await invoke('remote_info').catch(e=>({error:String(e),urls:[]}));
+  box.innerHTML=`${i.error?`<p class="wt">${esc(i.error)}</p>`:''}
+  <p style="margin:0 0 8px">PIN para o iPhone: <b class="num" style="font-size:28px;letter-spacing:.15em;margin-left:8px">${esc(cfg.pin)}</b> <button class="btn" id="s-newpin" style="margin-left:8px">Novo PIN</button></p>
+  <p class="note" style="margin:0 0 6px">No iPhone, abre no Safari um destes endereços:</p>
+  <div class="folders" style="margin:0 0 10px">${i.urls.map(u=>`<div><span>${esc(u)}</span></div>`).join('')}</div>
+  ${i.tailscale?'<p class="note">Tailscale ligado: funciona em qualquer sítio com rede.</p>':'<p class="wt">Fora de casa só funciona com o Tailscale: instala-o neste PC e no iPhone (tailscale.com, grátis) e entra com a mesma conta nos dois.</p>'}
+  <p class="note">Depois, no Safari: Partilhar › Adicionar ao ecrã principal, e fica como uma app. Na primeira vez, o Windows pode perguntar se deixa o Revela usar a rede: diz que sim (redes privadas).</p>`;
+}
+$('#s-rinfo').addEventListener('click',async e=>{if(e.target.id==='s-newpin'){cfg.pin=await invoke('new_pin');saveCfg();pushInbox();toast('PIN novo. O iPhone vai pedir o PIN outra vez só se saíres da sessão.')}});
+$('#s-inpick').addEventListener('click',async()=>{const d=await invoke('pick_folder',{title:'Pasta de chegada das fotos'});if(d){cfg.inbox=d;saveCfg();renderSettings();pushInbox()}});
+$('#s-remote').addEventListener('change',async e=>{cfg.remote=e.target.checked;await pushInbox();saveCfg()});
+$('#s-awake').addEventListener('change',e=>{cfg.keepAwake=e.target.checked;saveCfg();pushInbox()});
 
 /* ---------- routing & start ---------- */
 const VIEWS=['#importar','#estatisticas','#partilhar','#definicoes'];
@@ -549,7 +617,7 @@ function route(){
   for(const a of document.querySelectorAll('nav a'))a.toggleAttribute('aria-current',a.getAttribute('href')===h);
   if(h==='#estatisticas')renderStats();
   if(h==='#partilhar')drawShare();
-  if(h==='#definicoes')renderSettings();
+  if(h==='#definicoes'){renderSettings();renderRemote()}
   renderEmpty();renderBar();
 }
 window.addEventListener('hashchange',route);
@@ -565,6 +633,15 @@ window.addEventListener('hashchange',route);
     if(S.card&&!S.cards.some(c=>c.root===S.card.root)&&!S.busy){S.card=null}
     renderCull();
   });
+  await listen('inbox',inboxChanged);
+  await listen('remote-import',async()=>{
+    let done=false;
+    const only=cfg.onlyPicks;cfg.onlyPicks=true;
+    try{if(!S.busy&&(S.inbox||await openInbox())){S.filter='all';done=await doImport(true)}}catch(e){}
+    cfg.onlyPicks=only;
+    if(!done)invoke('inbox_import_finished',{summary:{ok:false,text:cfg.dest?'Não havia fotos escolhidas para importar.':'Falta escolher a pasta das fotos nas Definições do PC.'}});
+  });
+  await pushInbox();
   route();renderCull();
 })();
 }

@@ -26,6 +26,29 @@ Pensada para Canon (CR3/CR2) e Lightroom Classic.
 4. No **Lightroom Classic**: Importar › **Adicionar** a partir dessa pasta. As estrelas,
    as rejeitadas e a etiqueta de cor das escolhidas vêm nos `.xmp`.
 
+## Escolher no iPhone, fora de casa
+
+O PC fica em casa ligado, com o Revela aberto. As fotos chegam sozinhas a uma **pasta de chegada**
+e escolhes no iPhone, onde estiveres.
+
+1. **As fotos chegam ao PC** (escolhe uma forma e aponta-a para a mesma pasta):
+   - Canon R7 › Wi-Fi › image.canon (pelo hotspot do iPhone) e, no PC, o *Image Transfer Utility 2*
+     da Canon a descarregar para a pasta de chegada; ou
+   - no iPhone (Camera Connect ou leitor de cartões) guardas na pasta “Revela” do iCloud Drive ou
+     do OneDrive, que o PC sincroniza.
+2. No Revela do PC, em **Definições › Escolher no iPhone**: escolhe a pasta de chegada, liga
+   “Deixar o iPhone ligar-se” e (aconselhado) “Não deixar o PC adormecer”. Aparece um PIN e os endereços.
+3. Instala o **Tailscale** (grátis) no PC e no iPhone, com a mesma conta. Sem ele, só funciona na rede de casa.
+4. No iPhone, abre no Safari `http://NOMEDOPC:8737` (ou o endereço 100.x que o Revela mostra), põe o PIN
+   e faz Partilhar › Adicionar ao ecrã principal.
+5. Escolhe: toca numa foto, desliza para a seguinte, toca para ampliar; estrelas, Escolher, Rejeitar;
+   **Comparar** num momento e **Só esta**. Tudo fica gravado no PC na hora.
+6. **Importar** no iPhone pede ao PC para importar as escolhidas (com as definições do PC). Também podes
+   importar no PC: o botão **Pasta de chegada** em *Importar e escolher* abre as mesmas fotos e marcas.
+
+Segurança: a página só responde à rede de casa e ao Tailscale, e pede o PIN (5 tentativas erradas
+bloqueiam 5 minutos). “Novo PIN” nas Definições muda-o.
+
 As definições e as estatísticas ficam em `%APPDATA%\pt.pessoal.revela\`.
 As pré-visualizações ficam em `%LOCALAPPDATA%\pt.pessoal.revela\` e podem ser apagadas à vontade.
 

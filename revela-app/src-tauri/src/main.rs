@@ -11,41 +11,10 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 mod raw;
-use raw::{analyze_file, cache_key, err, find_jpegs, orient, save_jpeg, xmp, Analysis, Res};
-
-const PHOTO_EXT: &[&str] = &[
-    "cr3", "cr2", "crw", "dng", "arw", "nef", "nrw", "raf", "orf", "rw2", "jpg", "jpeg",
-];
-
-
-/* ------------------------------------------------------------------ files */
-
-fn is_photo(p: &Path) -> bool {
-    let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    if name.starts_with("._") {
-        return false;
-    }
-    p.extension()
-        .and_then(|e| e.to_str())
-        .map(|e| PHOTO_EXT.contains(&e.to_ascii_lowercase().as_str()))
-        .unwrap_or(false)
-}
-
-fn walk(dir: &Path, out: &mut Vec<PathBuf>, depth: u32) {
-    if depth > 8 {
-        return;
-    }
-    if let Ok(rd) = fs::read_dir(dir) {
-        for e in rd.flatten() {
-            let p = e.path();
-            if p.is_dir() {
-                walk(&p, out, depth + 1);
-            } else if is_photo(&p) {
-                out.push(p);
-            }
-        }
-    }
-}
+mod remote;
+use remote::Hub;
+use std::sync::Arc;
+use raw::{analyze_file, walk, cache_key, err, find_jpegs, orient, save_jpeg, xmp, Analysis, Res};
 
 #[derive(Serialize)]
 struct Listed {
@@ -357,6 +326,84 @@ fn open_in_explorer(path: String) -> Res<()> {
     Ok(())
 }
 
+/* ------------------------------------------- arrivals folder & iPhone */
+
+#[tauri::command]
+fn inbox_configure(hub: State<Arc<Hub>>, cfg: remote::Config) {
+    hub.configure(cfg);
+}
+
+#[tauri::command]
+fn inbox_list(hub: State<Arc<Hub>>) -> Vec<remote::Photo> {
+    hub.list()
+}
+
+#[tauri::command]
+fn inbox_mark(hub: State<Arc<Hub>>, path: String, rating: i32, pick: bool, rej: bool) -> bool {
+    hub.set_mark(&path, rating, pick, rej)
+}
+
+#[tauri::command]
+fn inbox_done(hub: State<Arc<Hub>>, paths: Vec<String>) {
+    hub.set_done(&paths);
+}
+
+#[tauri::command]
+fn inbox_import_finished(hub: State<Arc<Hub>>, summary: serde_json::Value) {
+    hub.import_finished(summary);
+}
+
+#[tauri::command]
+fn new_pin() -> String {
+    remote::new_pin()
+}
+
+#[derive(Serialize)]
+struct RemoteInfo {
+    running: bool,
+    error: Option<String>,
+    urls: Vec<String>,
+    tailscale: bool,
+}
+
+fn tailscale_ip() -> Option<String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        for exe in ["tailscale", r"C:\Program Files\Tailscale\tailscale.exe"] {
+            if let Ok(o) = std::process::Command::new(exe).args(["ip", "-4"]).creation_flags(0x0800_0000).output() {
+                let s = String::from_utf8_lossy(&o.stdout).trim().lines().next().unwrap_or("").to_string();
+                if s.starts_with("100.") {
+                    return Some(s);
+                }
+            }
+        }
+    }
+    None
+}
+
+#[tauri::command]
+async fn remote_info(hub: State<'_, Arc<Hub>>) -> Result<RemoteInfo, String> {
+    let cfg = hub.config();
+    let port = if cfg.port == 0 { 8737 } else { cfg.port };
+    let mut urls = vec![];
+    let ts = tauri::async_runtime::spawn_blocking(tailscale_ip).await.unwrap_or(None);
+    if let Ok(name) = std::env::var("COMPUTERNAME") {
+        urls.push(format!("http://{}:{port}", name.to_lowercase()));
+    }
+    if let Some(ip) = &ts {
+        urls.push(format!("http://{ip}:{port}"));
+    }
+    if let Ok(s) = std::net::UdpSocket::bind("0.0.0.0:0") {
+        if s.connect("192.0.2.1:80").is_ok() {
+            if let Ok(a) = s.local_addr() {
+                urls.push(format!("http://{}:{port}  (só em casa)", a.ip()));
+            }
+        }
+    }
+    Ok(RemoteInfo { running: cfg.remote && hub.server_error().is_none(), error: hub.server_error(), urls, tailscale: ts.is_some() })
+}
+
 fn main() {
     #[cfg(windows)]
     unsafe {
@@ -369,6 +416,16 @@ fn main() {
         .manage(Cards::default())
         .setup(|app| {
             watch_cards(app.handle().clone());
+            let handle = app.handle().clone();
+            let data = app.path().app_data_dir()?;
+            fs::create_dir_all(&data)?;
+            let cache = app.path().app_cache_dir()?.join("previews");
+            fs::create_dir_all(&cache)?;
+            let hub = Hub::new(cache, data.join("inbox.json"), Box::new(move |name, payload| {
+                let _ = handle.emit(name, payload);
+            }));
+            hub.watch();
+            app.manage(hub);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -383,7 +440,14 @@ fn main() {
             save_png,
             load_json,
             save_json,
-            open_in_explorer
+            open_in_explorer,
+            inbox_configure,
+            inbox_list,
+            inbox_mark,
+            inbox_done,
+            inbox_import_finished,
+            new_pin,
+            remote_info
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Revela");

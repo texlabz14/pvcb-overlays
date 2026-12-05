@@ -5,13 +5,48 @@ use std::collections::hash_map::DefaultHasher;
 use std::fs;
 use std::hash::{Hash, Hasher};
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Bytes read from the start of a file to find metadata and the medium preview.
 pub const HEAD: usize = 2 * 1024 * 1024;
 pub type Res<T> = Result<T, String>;
 pub fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
+}
+
+/* ------------------------------------------------------------------ files */
+
+pub const PHOTO_EXT: &[&str] = &[
+    "cr3", "cr2", "crw", "dng", "arw", "nef", "nrw", "raf", "orf", "rw2", "jpg", "jpeg",
+];
+
+
+
+pub fn is_photo(p: &Path) -> bool {
+    let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if name.starts_with("._") {
+        return false;
+    }
+    p.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| PHOTO_EXT.contains(&e.to_ascii_lowercase().as_str()))
+        .unwrap_or(false)
+}
+
+pub fn walk(dir: &Path, out: &mut Vec<PathBuf>, depth: u32) {
+    if depth > 8 {
+        return;
+    }
+    if let Ok(rd) = fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, out, depth + 1);
+            } else if is_photo(&p) {
+                out.push(p);
+            }
+        }
+    }
 }
 
 /* ------------------------------------------------------- embedded JPEGs */

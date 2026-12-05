@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Revela">
+<meta name="theme-color" content="#121211">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="manifest" href="/manifest.json">
+<title>Revela</title>
+<style>
+/* Revela no iPhone: the same darkroom as the PC app, built for one thumb. */
+:root{color-scheme:dark;--bg:#121211;--pan:#1c1c1b;--pan2:#262624;--line:#33332f;--ink:#efede8;--mut:#a29f98;--acc:#ff4b3e;--accd:#ff4b3e33;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;overflow-x:clip;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2{margin:0;letter-spacing:-.015em;line-height:1.1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--pan2);font-weight:600}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.on{background:var(--accd);border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.4}
+.note{color:var(--mut);font-size:14px}
+/* login */
+#login{min-height:100%;display:grid;place-items:center;padding:24px}
+#login form{display:grid;gap:14px;width:min(340px,100%);text-align:center}
+#login h1{font-size:34px}
+#pin{font-size:32px;letter-spacing:.4em;text-align:center;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--pan2);-webkit-user-select:text;user-select:text}
+/* main */
+header{position:sticky;top:0;z-index:5;background:#121211f0;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:calc(var(--st) + 10px) 14px 10px;border-bottom:1px solid var(--line)}
+.hrow{display:flex;align-items:center;gap:10px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:20px}
+.sp{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:10px}
+.seg button{flex:1;min-height:38px;border:0;background:none;color:var(--mut);font-size:15px}
+.seg button[aria-pressed=true]{background:var(--pan2);color:var(--ink)}
+#count{font-size:14px;color:var(--mut);margin-top:6px}
+main{padding:8px 6px calc(var(--sb) + 24px)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.th{position:relative;padding:0;border:0;border-radius:6px;overflow:hidden;aspect-ratio:3/2;background:var(--pan)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th.rej img{opacity:.25;filter:grayscale(1)}
+.th .m{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:center;padding:10px 4px 2px;background:linear-gradient(transparent,#000a);font-size:11px;color:#fff;line-height:1.2}
+.flag{width:9px;height:9px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px #0008}
+.warn{position:absolute;top:3px;left:3px;background:#000c;color:#ffb3ab;font-size:10px;padding:0 4px;border-radius:3px}
+.grp{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:12px 4px 4px;font-size:14px;color:var(--mut)}
+.grp b{color:var(--ink)}
+.grp button{margin-left:auto;min-height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--pan2);font-size:14px}
+.empty{padding:60px 20px;text-align:center}
+/* viewer */
+.ov{position:fixed;inset:0;z-index:10;background:#000;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.vtop{display:flex;align-items:center;gap:10px;padding:calc(var(--st) + 6px) 10px 6px;background:#000}
+.vtop .x{width:44px;height:44px;border:0;background:none;font-size:28px;line-height:1}
+.vtop .t{font-size:14px}
+.track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior:contain;scrollbar-width:none}
+.track::-webkit-scrollbar{display:none}
+.track.lock{overflow:hidden}
+.slide{flex:0 0 100%;scroll-snap-align:center;display:grid;place-items:center;overflow:hidden;position:relative}
+.slide img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.slide.z{overflow:auto;place-items:start}
+.slide.z img{max-width:none;max-height:none;width:auto}
+.vbot{background:#000;padding:8px 10px calc(var(--sb) + 10px)}
+.info{font-size:13px;color:var(--mut);text-align:center;min-height:19px}
+.info .wt{color:#ffb3ab}
+.stars{display:flex;justify-content:center;gap:2px;margin:4px 0}
+.stars button{width:48px;height:48px;border:0;background:none;font-size:30px;color:#4d4b47;padding:0}
+.stars button.on{color:var(--ink)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* compare */
+.cmp{position:fixed;inset:0;z-index:11;background:#0c0c0b;overflow:auto;padding:calc(var(--st) + 6px) 8px calc(var(--sb) + 16px)}
+.cmp .vtop{position:sticky;top:0;z-index:1;background:#0c0c0b;padding-top:0}
+.cmp .card{background:var(--pan);border:2px solid transparent;border-radius:12px;overflow:hidden;margin-bottom:10px}
+.cmp .card.best{border-color:var(--acc)}
+.cmp .card img{width:100%;display:block}
+.cmp .cb{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px}
+.cmp .cb .btn{flex:1}
+/* sheet & toast */
+.sheet{position:fixed;inset:0;z-index:20;background:#000a;display:grid;align-items:end}
+.sheet>div{background:var(--pan);border-radius:18px 18px 0 0;padding:20px 18px calc(var(--sb) + 18px);display:grid;gap:12px}
+.toast{position:fixed;left:50%;top:calc(var(--st) + 12px);transform:translateX(-50%);z-index:30;background:var(--ink);color:#111;padding:10px 16px;border-radius:12px;font-size:15px;font-weight:500;max-width:92vw;box-shadow:0 8px 30px #000a}
+</style>
+</head>
+<body>
+<section id="login" hidden>
+  <form id="lf">
+    <svg width="56" height="56" viewBox="0 0 28 28" style="justify-self:center" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#ff4b3e" stroke-width="3"/><circle cx="14" cy="14" r="5" fill="#ff4b3e"/></svg>
+    <h1>Revela</h1>
+    <p class="note">Escreve o PIN que aparece no PC, em Definições › Escolher no iPhone.</p>
+    <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="8" aria-label="PIN">
+    <button class="btn pri" type="submit">Entrar</button>
+    <p class="note" id="lerr"></p>
+  </form>
+</section>
+
+<section id="app" hidden>
+  <header>
+    <div class="hrow">
+      <div class="logo"><svg width="22" height="22" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#ff4b3e" stroke-width="3"/><circle cx="14" cy="14" r="5" fill="#ff4b3e"/></svg>Revela</div>
+      <span class="sp"></span>
+      <button class="btn pri" id="bimp" disabled>Importar</button>
+    </div>
+    <div id="count">A ligar ao PC…</div>
+    <div class="seg" id="filt"><button data-f="all" aria-pressed="true">Todas</button><button data-f="picks" aria-pressed="false">Escolhidas</button><button data-f="unrated" aria-pressed="false">Sem nota</button></div>
+  </header>
+  <main><div class="grid" id="grid"></div></main>
+</section>
+
+<div class="ov" id="viewer" hidden>
+  <div class="vtop"><button class="x" id="vx" aria-label="Fechar">×</button><span class="t" id="vt"></span><span class="sp"></span></div>
+  <div class="track" id="track"></div>
+  <div class="vbot">
+    <div class="info" id="vinfo"></div>
+    <div class="stars" id="vstars"></div>
+    <div class="acts"><button class="btn" id="vpick">Escolher</button><button class="btn" id="vrej">Rejeitar</button></div>
+  </div>
+</div>
+
+<div class="cmp" id="cmp" hidden>
+  <div class="vtop"><button class="x" id="cx" aria-label="Fechar">×</button><h2 style="font-size:20px">Comparar momento</h2></div>
+  <div id="cards"></div>
+</div>
+
+<div class="sheet" id="sheet" hidden><div id="sheetc"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ss=t=>!t?'':t>=1?(+t.toFixed(1))+' s':'1/'+Math.round(1/t);
+const GAP=3000;
+const parseKey=k=>new Date(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8,10),+k.slice(11,13)||0,+k.slice(14,16)||0,+k.slice(17,19)||0);
+const S={photos:[],version:null,filter:'all',cur:-1,importing:false,lastImport:null,folder:true,cmp:null};
+let tt;function toast(t){$('#toast').textContent=t;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,3500)}
+
+async function api(path,body){
+  const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'same-origin'}:{credentials:'same-origin',cache:'no-store'});
+  if(r.status===401){showLogin();throw new Error('login')}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||('Erro '+r.status));
+  return j;
+}
+function showLogin(){$('#app').hidden=true;$('#login').hidden=false;setTimeout(()=>$('#pin').focus(),50)}
+$('#lf').addEventListener('submit',async e=>{
+  e.preventDefault();$('#lerr').textContent='';
+  try{await api('/api/login',{pin:$('#pin').value});$('#login').hidden=true;$('#app').hidden=false;S.version=null;poll()}
+  catch(err){if(err.message!=='login')$('#lerr').textContent=err.message}
+});
+
+/* ---------- data ---------- */
+async function poll(){
+  try{
+    const j=await api('/api/state?since='+(S.version??''));
+    $('#app').hidden=false;$('#login').hidden=true;
+    if(!j.same){
+      const curId=S.photos[S.cur]?.id;
+      S.photos=j.photos.map(p=>({...p,d:parseKey(p.date)}));S.version=j.version;S.importing=j.importing;S.lastImport=j.lastImport;S.folder=j.folder;
+      if(curId)S.cur=S.photos.findIndex(p=>p.id===curId);
+      render();
+      if(!$('#viewer').hidden)syncViewer();
+    }
+  }catch(e){if(e.message!=='login')$('#count').textContent='Sem ligação ao PC. A tentar de novo…'}
+}
+setInterval(()=>{if(!document.hidden&&$('#login').hidden)poll()},5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+
+async function mark(p,ch){
+  const before={rating:p.rating,pick:p.pick,rej:p.rej};Object.assign(p,ch);
+  if(ch.pick)p.rej=false;if(ch.rej){p.pick=false;p.rating=0}if(ch.rating)p.rej=false;
+  render();refreshViewerBar();
+  try{const j=await api('/api/mark',{id:p.id,rating:p.rating,pick:p.pick,rej:p.rej});}
+  catch(e){Object.assign(p,before);render();refreshViewerBar();if(e.message!=='login')toast('Não gravou: '+e.message)}
+}
+
+/* ---------- grid ---------- */
+const keep=p=>S.filter==='picks'?p.pick:S.filter==='unrated'?!p.rating&&!p.pick&&!p.rej:true;
+function groups(){const g=[];let cur=null;S.photos.forEach((p,i)=>{if(!cur||Math.abs(p.d-S.photos[i-1].d)>GAP){cur=[];g.push(cur)}cur.push(i)});return g}
+function thumb(i){const p=S.photos[i];return `<button class="th${p.rej?' rej':''}" data-i="${i}"><img src="/img/${esc(p.id)}/t" alt="" loading="lazy" decoding="async">${p.blur?'<span class="warn">Tremida?</span>':''}<span class="m"><span>${'★'.repeat(p.rating)}</span>${p.pick?'<span class="flag"></span>':''}</span></button>`}
+function render(){
+  const n=S.photos.length,picks=S.photos.filter(p=>p.pick).length;
+  $('#count').textContent=!S.folder?'Escolhe a pasta de chegada no PC (Definições).':S.importing?`A importar no PC…`:`${n} ${n===1?'foto':'fotos'} à espera · ${picks} ${picks===1?'escolhida':'escolhidas'}`;
+  $('#bimp').disabled=!picks||S.importing;
+  if(!n){$('#grid').innerHTML=`<div class="empty" style="grid-column:1/-1"><h2>Ainda não chegaram fotos</h2><p class="note">Assim que chegarem à pasta de chegada do PC aparecem aqui.${S.lastImport?'<br>Última importação: '+esc(S.lastImport.text||''):''}</p></div>`;return}
+  let h='',k=0;
+  groups().forEach((g,gi)=>{
+    const vis=g.filter(i=>keep(S.photos[i]));if(!vis.length)return;
+    if(g.length>1){k++;const d=S.photos[g[0]].d;h+=`<div class="grp"><b>Momento ${k}</b><span>${g.length} fotos · ${pad(d.getHours())}:${pad(d.getMinutes())}</span><button data-g="${gi}">Comparar</button></div>`}
+    h+=vis.map(thumb).join('');
+  });
+  $('#grid').innerHTML=h||'<p class="note empty" style="grid-column:1/-1">Nenhuma foto neste filtro.</p>';
+}
+$('#grid').addEventListener('click',e=>{
+  const g=e.target.closest('[data-g]');if(g){openCmp(groups()[+g.dataset.g]);return}
+  const t=e.target.closest('.th');if(t)openViewer(+t.dataset.i);
+});
+$('#filt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.filter=b.dataset.f;for(const x of $('#filt').children)x.setAttribute('aria-pressed',x===b);render()});
+
+/* ---------- viewer ---------- */
+let list=[];
+$('#vstars').innerHTML=[1,2,3,4,5].map(n=>`<button data-r="${n}" aria-label="${n} estrelas">★</button>`).join('');
+function openViewer(i){
+  list=S.photos.map((p,j)=>j).filter(j=>keep(S.photos[j]));
+  if(!list.includes(i))list=S.photos.map((p,j)=>j);
+  S.cur=i;$('#viewer').hidden=false;buildTrack();
+  const pos=list.indexOf(i);$('#track').scrollLeft=pos*$('#track').clientWidth;loadAround();refreshViewerBar();
+}
+function buildTrack(){$('#track').innerHTML=list.map(i=>`<div class="slide" data-i="${i}"><img alt=""></div>`).join('')}
+function syncViewer(){
+  // new photos arrived while looking: keep the current one in view
+  const ids=list.map(i=>S.photos[i]?.id);const fresh=S.photos.map((p,j)=>j).filter(j=>keep(S.photos[j])||j===S.cur);
+  if(fresh.length!==list.length||fresh.some((j,k)=>S.photos[j].id!==ids[k])){list=fresh;buildTrack();$('#track').scrollLeft=Math.max(0,list.indexOf(S.cur))*$('#track').clientWidth;loadAround()}
+  refreshViewerBar();
+}
+function loadAround(){
+  const w=$('#track').clientWidth||1,pos=Math.round($('#track').scrollLeft/w);
+  const slides=$('#track').children;
+  for(let k=Math.max(0,pos-1);k<=Math.min(slides.length-1,pos+2);k++){const im=slides[k].firstElementChild;if(!im.src)im.src=`/img/${S.photos[+slides[k].dataset.i].id}/m`}
+  const i=+slides[pos]?.dataset.i;if(!isNaN(i)&&i!==S.cur){S.cur=i;unzoom();refreshViewerBar()}
+}
+let st;$('#track').addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(loadAround,80)},{passive:true});
+function refreshViewerBar(){
+  if($('#viewer').hidden)return;const p=S.photos[S.cur];if(!p)return;
+  $('#vt').textContent=`${list.indexOf(S.cur)+1} de ${list.length} · ${p.name}`;
+  $('#vinfo').innerHTML=[p.iso?'ISO '+p.iso:'',p.f?'f/'+(+p.f.toFixed(1)):'',ss(p.ss),p.fl?p.fl+' mm':'',p.score!=null?'nitidez '+p.score:'',p.blur?'<span class="wt">possivelmente tremida</span>':''].filter(Boolean).join(' · ');
+  [...$('#vstars').children].forEach((b,k)=>b.classList.toggle('on',k<p.rating));
+  $('#vpick').classList.toggle('on',p.pick);$('#vpick').textContent=p.pick?'Escolhida':'Escolher';
+  $('#vrej').classList.toggle('on',p.rej);
+}
+$('#vstars').addEventListener('click',e=>{const b=e.target.closest('[data-r]');const p=S.photos[S.cur];if(b&&p){const n=+b.dataset.r;mark(p,{rating:p.rating===n?0:n})}});
+$('#vpick').addEventListener('click',()=>{const p=S.photos[S.cur];if(p)mark(p,{pick:!p.pick})});
+$('#vrej').addEventListener('click',()=>{const p=S.photos[S.cur];if(p)mark(p,{rej:!p.rej})});
+$('#vx').addEventListener('click',()=>{unzoom();$('#viewer').hidden=true;render()});
+function unzoom(){for(const s of $('#track').querySelectorAll('.slide.z'))s.classList.remove('z');$('#track').classList.remove('lock')}
+$('#track').addEventListener('click',e=>{
+  const s=e.target.closest('.slide');if(!s)return;const im=s.firstElementChild;
+  if(s.classList.contains('z')){unzoom();return}
+  const r=im.getBoundingClientRect(),fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height;
+  s.classList.add('z');$('#track').classList.add('lock');
+  requestAnimationFrame(()=>{s.scrollLeft=im.naturalWidth*fx-s.clientWidth/2;s.scrollTop=im.naturalHeight*fy-s.clientHeight/2});
+});
+
+/* ---------- compare a moment ---------- */
+function openCmp(g){S.cmp=g;$('#cmp').hidden=false;renderCmp()}
+function renderCmp(){
+  $('#cards').innerHTML=S.cmp.map(i=>{const p=S.photos[i];return`<div class="card${p.pick?' best':''}"><img src="/img/${esc(p.id)}/m" alt="" loading="lazy"><div class="cb"><div style="flex:1 1 100%"><b>${esc(p.name)}</b> <span class="note">${'★'.repeat(p.rating)}${p.score!=null?' · nitidez '+p.score:''}${p.blur?' · tremida?':''}</span></div><button class="btn${p.pick?' on':''}" data-cp="${i}">${p.pick?'Escolhida':'Escolher'}</button><button class="btn" data-only="${i}">Só esta</button></div></div>`}).join('');
+}
+$('#cards').addEventListener('click',async e=>{
+  const c=e.target.closest('[data-cp]');if(c){const p=S.photos[+c.dataset.cp];await mark(p,{pick:!p.pick});renderCmp();return}
+  const o=e.target.closest('[data-only]');if(o){for(const i of S.cmp){const p=S.photos[i];const want=i===+o.dataset.only;if(p.pick!==want)await mark(p,{pick:want})}renderCmp();toast('Ficou só essa escolhida neste momento.')}
+});
+$('#cx').addEventListener('click',()=>{$('#cmp').hidden=true;render()});
+
+/* ---------- import on the PC ---------- */
+$('#bimp').addEventListener('click',()=>{
+  const n=S.photos.filter(p=>p.pick).length;
+  $('#sheetc').innerHTML=`<h2>Importar ${n} ${n===1?'foto escolhida':'fotos escolhidas'}?</h2><p class="note">O PC copia-as (ou move-as, conforme as definições de lá) para as pastas por data, com as estrelas para o Lightroom.</p><button class="btn pri" id="ygo">Importar no PC</button><button class="btn" id="nno">Cancelar</button>`;
+  $('#sheet').hidden=false;
+});
+$('#sheet').addEventListener('click',async e=>{
+  if(e.target.id==='nno'||e.target===$('#sheet')){$('#sheet').hidden=true;return}
+  if(e.target.id==='ygo'){$('#sheet').hidden=true;try{await api('/api/import',{});toast('O PC está a importar.');S.version=null;poll()}catch(err){if(err.message!=='login')toast(err.message)}}
+});
+
+poll();
+}
+</script>
+</body>
+</html>
