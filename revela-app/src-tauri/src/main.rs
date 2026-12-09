@@ -344,6 +344,33 @@ fn save_json(app: AppHandle, name: String, data: String) -> Res<()> {
 }
 
 #[tauri::command]
+async fn pick_logo(app: AppHandle, hub: State<'_, Arc<Hub>>) -> Res<bool> {
+    let picked = app.dialog().file().set_title("Escolhe o teu logótipo (PNG com fundo transparente fica melhor)").add_filter("Imagem", &["png", "jpg", "jpeg"]).blocking_pick_file();
+    let Some(p) = picked.and_then(|f| f.into_path().ok()) else { return Ok(false) };
+    let b = fs::read(&p).map_err(err)?;
+    if b.len() > 6 * 1024 * 1024 {
+        return Err("O logótipo tem de ter menos de 6 MB.".into());
+    }
+    if remote::logo_kind(&b).is_none() {
+        return Err("O logótipo tem de ser PNG ou JPEG.".into());
+    }
+    fs::write(hub.logo_path(), b).map_err(err)?;
+    Ok(true)
+}
+
+#[tauri::command]
+fn clear_logo(hub: State<Arc<Hub>>) {
+    let _ = fs::remove_file(hub.logo_path());
+}
+
+#[tauri::command]
+fn logo_data_url(hub: State<Arc<Hub>>) -> Option<String> {
+    let b = fs::read(hub.logo_path()).ok()?;
+    let ct = remote::logo_kind(&b)?;
+    Some(format!("data:{ct};base64,{}", base64::engine::general_purpose::STANDARD.encode(b)))
+}
+
+#[tauri::command]
 fn open_in_explorer(path: String) -> Res<()> {
     #[cfg(windows)]
     std::process::Command::new("explorer").arg(&path).spawn().map_err(err)?;
@@ -473,7 +500,10 @@ fn main() {
             inbox_done,
             inbox_import_finished,
             new_pin,
-            remote_info
+            remote_info,
+            pick_logo,
+            clear_logo,
+            logo_data_url
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o teexj.raw");

@@ -255,6 +255,39 @@ pub fn read_cr3(buf: &[u8], m: &mut Meta) {
             }
         }
     }
+    if m.lens.is_empty() {
+        // Canon's MakerNote (CMT3) always names the lens, tag 0x0095.
+        if let Some(pos) = buf.windows(4).position(|w| w == b"CMT3").filter(|p| *p >= 4) {
+            let size = u32::from_be_bytes([buf[pos - 4], buf[pos - 3], buf[pos - 2], buf[pos - 1]]) as usize;
+            let end = (pos - 4).saturating_add(size).min(buf.len());
+            if end > pos + 4 {
+                m.lens = canon_lens(&buf[pos + 4..end]).unwrap_or_default();
+            }
+        }
+    }
+}
+
+/// Tag 0x0095 (LensModel, ASCII) from a little- or big-endian TIFF-style IFD.
+fn canon_lens(t: &[u8]) -> Option<String> {
+    if t.len() < 8 {
+        return None;
+    }
+    let le = &t[0..2] == b"II";
+    let u16_at = |o: usize| t.get(o..o + 2).map(|b| if le { u16::from_le_bytes([b[0], b[1]]) } else { u16::from_be_bytes([b[0], b[1]]) });
+    let u32_at = |o: usize| t.get(o..o + 4).map(|b| if le { u32::from_le_bytes([b[0], b[1], b[2], b[3]]) } else { u32::from_be_bytes([b[0], b[1], b[2], b[3]]) });
+    let ifd = u32_at(4)? as usize;
+    let n = u16_at(ifd)? as usize;
+    for i in 0..n.min(500) {
+        let e = ifd + 2 + i * 12;
+        if u16_at(e)? != 0x0095 || u16_at(e + 2)? != 2 {
+            continue;
+        }
+        let count = u32_at(e + 4)? as usize;
+        let data = if count <= 4 { t.get(e + 8..e + 8 + count)? } else { let o = u32_at(e + 8)? as usize; t.get(o..o.checked_add(count)?)? };
+        let s: String = String::from_utf8_lossy(data).trim_end_matches('\0').trim().to_string();
+        return Some(s).filter(|s| !s.is_empty() && s != "----");
+    }
+    None
 }
 
 pub fn read_meta(buf: &[u8], jpegs: &[Jpeg]) -> Meta {
@@ -323,7 +356,7 @@ pub fn save_jpeg(img: &image::DynamicImage, path: &Path, q: u8) -> Res<()> {
 
 pub fn cache_key(path: &str, size: u64, modified: i64) -> String {
     let mut h = DefaultHasher::new();
-    (path, size, modified).hash(&mut h);
+    (path, size, modified, 2u8).hash(&mut h); // bump when Meta reading changes
     format!("{:016x}", h.finish())
 }
 

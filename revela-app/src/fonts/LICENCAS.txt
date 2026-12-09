@@ -1,0 +1,3 @@
+Inter Tight (Rasmus Andersson e colaboradores) e JetBrains Mono (JetBrains)
+são distribuídas sob a SIL Open Font License 1.1: https://openfontlicense.org
+Ficheiros: subconjunto latino de Google Fonts (fonts.google.com).

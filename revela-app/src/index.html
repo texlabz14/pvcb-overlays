@@ -211,7 +211,11 @@ td button{border:0;background:none;color:var(--mut);text-decoration:underline;pa
     <div class="form">
       <h1 style="font-size:34px;margin:0">Imagem para o Instagram</h1>
       <label class="f">O quê<select id="sh-scope"></select></label>
+      <div><div class="note" style="margin-bottom:6px">Modelo</div><div class="seg" id="sh-tpl"></div></div>
       <div><div class="note" style="margin-bottom:6px">Formato</div><div class="seg" id="sh-fmt"><button data-r="story" aria-pressed="true">Story 9:16</button><button data-r="post" aria-pressed="false">Post 4:5</button></div></div>
+      <label class="f">Título<input type="text" id="sh-title" placeholder="Nome do evento"></label>
+      <label class="f">Assinatura (o teu @ ou uma frase curta)<input type="text" id="sh-kick" placeholder="@teexj.raw"></label>
+      <div><div class="note" style="margin-bottom:6px">O teu logótipo (PNG com fundo transparente fica melhor)</div><div class="acts"><button class="btn" id="sh-logo">Escolher logótipo…</button><button class="btn" id="sh-nologo" hidden>Tirar</button></div></div>
       <button class="btn pri" id="dl">Guardar PNG…</button>
     </div>
     <div class="cv"><canvas id="cv" width="1080" height="1920"></canvas></div>
@@ -248,6 +252,7 @@ td button{border:0;background:none;color:var(--mut);text-decoration:underline;pa
 </div>
 <div class="dlg" id="dlg" hidden><div id="dlgc"></div></div>
 
+<script src="share.js"></script>
 <script>
 {
 const T=window.__TAURI__,invoke=T.core.invoke,fsrc=p=>T.core.convertFileSrc(p),listen=T.event.listen;
@@ -680,35 +685,34 @@ $('#evt').addEventListener('click',e=>{
 });
 
 /* ---------- share image ---------- */
-let fmt='story';
+let fmt='story',tpl=localStorage.shareTpl||'cinema',logoImg=null,shareTok=0;
 const imgOf=src=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+$('#sh-tpl').innerHTML=TeexShare.TEMPLATES.map(([k,l])=>`<button data-t="${k}" aria-pressed="${k===tpl}">${l}</button>`).join('');
+async function loadLogo(){const d=await invoke('logo_data_url').catch(()=>null);logoImg=d?await imgOf(d):null;$('#sh-nologo').hidden=!logoImg;$('#sh-logo').textContent=logoImg?'Trocar logótipo…':'Escolher logótipo…'}
+const titleFor=sc=>{const ev=sc==='all'?null:lib.events.find(x=>x.id===+sc);return (cfg.shareTitles||{})[sc]??(ev?ev.name:'A minha fotografia')};
 async function drawShare(){
-  fillScopes();
+  const tok=++shareTok;fillScopes();await TeexShare.fonts('');
   const sc=$('#sh-scope').value||'all',rows=rowsFor(sc,'all'),s=summary(rows),ev=sc==='all'?null:lib.events.find(x=>x.id===+sc);
-  const c=$('#cv'),W=1080,H=fmt==='story'?1920:1350;c.width=W;c.height=H;const x=c.getContext('2d');
-  x.fillStyle='#121211';x.fillRect(0,0,W,H);
-  const ph=Math.round(H*(fmt==='story'?.5:.42));
-  const cover=ev?.cover||[...lib.events].sort((a,b)=>b.date.localeCompare(a.date)).find(e=>e.cover)?.cover;
-  let im=null;if(cover){try{im=await imgOf(await invoke('preview_data_url',{path:cover}))}catch(e){}}
-  if(im){const r=Math.max(W/im.width,ph/im.height),w=im.width*r,h=im.height*r;x.drawImage(im,(W-w)/2,(ph-h)/2,w,h)}
-  else{const g=x.createLinearGradient(0,0,W,ph);g.addColorStop(0,'#3a2420');g.addColorStop(1,'#121211');x.fillStyle=g;x.fillRect(0,0,W,ph)}
-  const g=x.createLinearGradient(0,ph*.55,0,ph);g.addColorStop(0,'#12121100');g.addColorStop(1,'#121211');x.fillStyle=g;x.fillRect(0,0,W,ph);
-  const F='"Segoe UI Variable Display","Segoe UI",sans-serif',L=80;let y=ph+(fmt==='story'?70:40);
-  const fit=(t,mw)=>{while(x.measureText(t).width>mw&&t.length>4)t=t.slice(0,-2)+'…';return t};
-  x.fillStyle='#ff4b3e';x.font=`600 34px ${F}`;x.fillText(ev?dstr(parseKey(ev.date)):'A minha fotografia',L,y);
-  y+=fmt==='story'?110:92;x.fillStyle='#efede8';x.font=`700 ${fmt==='story'?96:80}px ${F}`;x.fillText(fit(ev?ev.name:'Biblioteca',W-2*L),L,y);
-  const cells=[[nf(s.n),'fotos'],['ISO '+nf(s.iso),'ISO médio'],[s.fs[0]?'f/'+s.fs[0][0]:'–','abertura preferida'],[s.cam[0]?s.cam[0][0]:'–','câmara'],[s.lens[0]?s.lens[0][0]:'–','objetiva preferida']];
-  y+=fmt==='story'?90:60;const gap=fmt==='story'?150:118;
-  cells.forEach(([v,l],i)=>{const cx=i<4?L+(i%2)*(W-2*L)/2:L,cy=y+Math.floor(i/2)*gap;
-    x.fillStyle='#efede8';x.font=`700 ${i<4?60:46}px ${F}`;x.fillText(fit(v,i<4?(W-2*L)/2-24:W-2*L),cx,cy+60);
-    x.fillStyle='#a29f98';x.font=`400 30px ${F}`;x.fillText(l,cx,cy+104)});
-  x.fillStyle='#ff4b3e';x.beginPath();x.arc(L+18,H-80,18,0,7);x.fill();x.fillStyle='#efede8';x.font=`700 36px ${F}`;x.fillText('teexj.raw',L+50,H-68);
+  if(document.activeElement!==$('#sh-title'))$('#sh-title').value=titleFor(sc);
+  $('#sh-kick').value=document.activeElement===$('#sh-kick')?$('#sh-kick').value:(cfg.handle||'');
+  const coverPath=ev?.cover||[...lib.events].sort((a,b)=>b.date.localeCompare(a.date)).find(e=>e.cover)?.cover;
+  let im=null;if(coverPath){try{im=await imgOf(await invoke('preview_data_url',{path:coverPath}))}catch(e){}}
+  if(tok!==shareTok)return;
+  const lens=s.lens.find(l=>!/^desconhecid/i.test(l[0]));
+  TeexShare.draw($('#cv'),{fmt,tpl,title:$('#sh-title').value,kicker:cfg.handle||'',date:ev?parseKey(ev.date):null,cover:im,logo:logoImg,
+    stats:{n:s.n,iso:s.iso,f:s.fs[0]?.[0],cam:s.cam.find(c=>!/^desconhecid/i.test(c[0]))?.[0],lens:lens?.[0]}});
 }
 $('#sh-scope').addEventListener('change',drawShare);
 $('#sh-fmt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fmt=b.dataset.r;for(const x of $('#sh-fmt').children)x.setAttribute('aria-pressed',x===b);drawShare()});
+$('#sh-tpl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tpl=b.dataset.t;localStorage.shareTpl=tpl;for(const x of $('#sh-tpl').children)x.setAttribute('aria-pressed',x===b);drawShare()});
+let shT=0;
+$('#sh-title').addEventListener('input',e=>{cfg.shareTitles={...(cfg.shareTitles||{}),[$('#sh-scope').value||'all']:e.target.value};clearTimeout(shT);shT=setTimeout(()=>{saveCfg();drawShare()},250)});
+$('#sh-kick').addEventListener('input',e=>{cfg.handle=e.target.value;clearTimeout(shT);shT=setTimeout(()=>{saveCfg();drawShare()},250)});
+$('#sh-logo').addEventListener('click',async()=>{try{if(await invoke('pick_logo')){await loadLogo();drawShare()}}catch(e){toast(String(e))}});
+$('#sh-nologo').addEventListener('click',async()=>{await invoke('clear_logo');await loadLogo();drawShare()});
 $('#dl').addEventListener('click',async()=>{
   const sc=$('#sh-scope').value,ev=lib.events.find(x=>x.id===+sc);
-  const name=`${(ev?ev.name:'biblioteca').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'revela'} ${fmt}.png`;
+  const name=`${(titleFor(sc)||'teexj').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'teexj'} ${fmt}.png`;
   try{if(await invoke('save_png',{dataUrl:$('#cv').toDataURL('image/png'),name}))toast('Imagem guardada.')}catch(e){toast('Não foi possível guardar: '+e)}
 });
 
@@ -777,6 +781,8 @@ window.addEventListener('hashchange',route);
     renderCull();
   });
   await listen('inbox',inboxChanged);
+  await loadLogo();
+  await listen('logo',async()=>{await loadLogo();if(location.hash==='#partilhar')drawShare()});
   await listen('remote-import',async ev=>{
     let done=false;
     const only=cfg.onlyPicks;cfg.onlyPicks=true;

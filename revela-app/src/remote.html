@@ -87,6 +87,10 @@ main{padding:8px 6px calc(var(--sb) + 24px)}
 .shr .seg{margin:10px 0}
 .shr img{display:block;width:100%;max-width:440px;margin:6px auto 10px;border-radius:10px;box-shadow:0 10px 40px #000a;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
 .shr .btn{width:100%;margin-top:6px}
+.shr .lab{display:block;font-size:13px;color:var(--mut);margin-top:10px}
+.shr input[type=text]{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--pan2);color:var(--ink);font:inherit;padding:0 12px;margin-top:4px;-webkit-user-select:text;user-select:text}
+.shr .two{display:grid;grid-template-columns:1fr auto;gap:8px}
+.shr .two .btn{width:auto}
 .fil{display:flex;gap:8px;margin-top:8px}
 .fil select{flex:1;min-height:38px;border-radius:10px;border:1px solid var(--line);background:var(--pan2);color:var(--ink);font:inherit;font-size:15px;padding:0 8px}
 textarea,.sheet input{width:100%;background:var(--pan2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;color:inherit;-webkit-user-select:text;user-select:text}
@@ -160,15 +164,22 @@ textarea{min-height:110px}
 <div class="shr" id="shr" hidden>
   <div class="vtop"><button class="x" id="shx" aria-label="Fechar">×</button><h2 style="font-size:20px">Imagem para o Instagram</h2></div>
   <select id="shs" aria-label="O quê"></select>
-  <div class="seg" id="shf"><button data-r="story" aria-pressed="true">Story 9:16</button><button data-r="post" aria-pressed="false">Post 4:5</button></div>
+  <div class="seg" id="sht"></div>
+  <div class="seg" id="shf" style="margin-top:0"><button data-r="story" aria-pressed="true">Story 9:16</button><button data-r="post" aria-pressed="false">Post 4:5</button></div>
   <img id="shimg" alt="Imagem para o Instagram">
   <p class="note" id="shn" style="text-align:center">Toca sem largar na imagem › <b>Guardar na Fotografias</b>. Depois publica-a no Instagram.</p>
   <button class="btn pri" id="shgo" hidden>Partilhar…</button>
+  <label class="lab">Título<input type="text" id="shtitle" placeholder="Nome do evento" enterkeyhint="done"></label>
+  <label class="lab">Assinatura (o teu @ ou uma frase curta)<input type="text" id="shkick" placeholder="@teexj.raw" enterkeyhint="done"></label>
+  <span class="lab">O teu logótipo (PNG com fundo transparente fica melhor)</span>
+  <div class="two"><button class="btn" id="shlogo">Escolher logótipo…</button><button class="btn" id="shnologo" hidden>Tirar</button></div>
+  <input type="file" id="shlf" accept="image/png,image/jpeg" hidden>
 </div>
 
 <div class="sheet" id="sheet" hidden><div id="sheetc"></div></div>
 <div class="toast" id="toast" hidden></div>
 
+<script src="/share.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -328,52 +339,57 @@ $('#sheet').addEventListener('click',async e=>{
 /* ---------- share image: the same card as the PC app ---------- */
 const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const nf=n=>Number(n).toLocaleString('pt-PT');
-const SH={lib:null,fmt:'story',blob:null};
-const cnt=(rows,key)=>{const m=new Map;for(const r of rows){const k=key(r);if(k==null||k==='')continue;m.set(k,(m.get(k)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1])};
+const SH={lib:null,fmt:'story',tpl:localStorage.shareTpl||'cinema',blob:null,logo:undefined,tok:0};
+const cnt=(rows,key)=>{const m=new Map;for(const r of rows){const k=key(r);if(k==null||k===''||/^desconhecid/i.test(k))continue;m.set(k,(m.get(k)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1])};
+const titles=()=>{try{return JSON.parse(localStorage.shareTitles||'{}')}catch(e){return{}}};
+$('#sht').innerHTML=TeexShare.TEMPLATES.map(([k,l])=>`<button data-t="${k}" aria-pressed="${k===SH.tpl}">${l}</button>`).join('');
+async function loadLogo(){SH.logo=await imgOf('/api/logo?'+Date.now());$('#shnologo').hidden=!SH.logo;$('#shlogo').textContent=SH.logo?'Trocar logótipo…':'Escolher logótipo…'}
 async function openShare(){
-  $('#shr').hidden=false;$('#shimg').removeAttribute('src');$('#shn').textContent='A buscar as tuas estatísticas ao PC…';
+  $('#shr').hidden=false;$('#shn').textContent='A buscar as tuas estatísticas ao PC…';
   try{SH.lib=await api('/api/library')}catch(e){if(e.message!=='login')$('#shn').textContent='Sem ligação ao PC.';return}
+  if(SH.logo===undefined)await loadLogo();
   const evs=[...SH.lib.events].sort((a,b)=>b.date.localeCompare(a.date)),v=$('#shs').value;
   $('#shs').innerHTML='<option value="all">Toda a biblioteca</option>'+evs.map(e=>`<option value="${e.id}">${esc(e.name)} (${esc(e.date.slice(8,10)+'/'+e.date.slice(5,7)+'/'+e.date.slice(0,4))})</option>`).join('');
   $('#shs').value=[...$('#shs').options].some(o=>o.value===v)?v:(evs[0]?String(evs[0].id):'all');
-  drawShare();
+  $('#shkick').value=localStorage.shareKick||'';
+  setTitle();drawShare();
 }
+function setTitle(){const sc=$('#shs').value,ev=SH.lib?.events.find(e=>e.id===+sc);$('#shtitle').value=titles()[sc]??(ev?ev.name:'A minha fotografia')}
 const imgOf=src=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
 async function drawShare(){
-  const L0=SH.lib;if(!L0)return;
+  const L0=SH.lib;if(!L0)return;const tok=++SH.tok;
   if(!L0.events.length){$('#shimg').removeAttribute('src');$('#shn').textContent='Ainda não importaste fotos no PC. A imagem usa as estatísticas das importações.';$('#shgo').hidden=true;return}
   const sc=$('#shs').value,ev=sc==='all'?null:L0.events.find(e=>e.id===+sc);
   const rows=L0.photos.filter(p=>sc==='all'||p.e===+sc),isoR=rows.filter(r=>r.iso);
-  const s={n:rows.length,lens:cnt(rows,r=>r.lens),cam:cnt(rows,r=>r.cam),fs:cnt(rows,r=>r.f||null),iso:isoR.length?Math.round(isoR.reduce((a,r)=>a+r.iso,0)/isoR.length):0};
-  const c=document.createElement('canvas'),W=1080,H=SH.fmt==='story'?1920:1350;c.width=W;c.height=H;const x=c.getContext('2d');
-  x.fillStyle='#121211';x.fillRect(0,0,W,H);
-  const ph=Math.round(H*(SH.fmt==='story'?.5:.42));
+  const fs=cnt(rows,r=>r.f||null),cam=cnt(rows,r=>r.cam),lens=cnt(rows,r=>r.lens);
   const cov=ev?(ev.cover?ev:null):[...L0.events].sort((a,b)=>b.date.localeCompare(a.date)).find(e=>e.cover);
-  const im=cov?await imgOf('/api/cover/'+cov.id):null;
-  if(im){const r=Math.max(W/im.width,ph/im.height),w=im.width*r,h=im.height*r;x.drawImage(im,(W-w)/2,(ph-h)/2,w,h)}
-  else{const g=x.createLinearGradient(0,0,W,ph);g.addColorStop(0,'#3a2420');g.addColorStop(1,'#121211');x.fillStyle=g;x.fillRect(0,0,W,ph)}
-  const g=x.createLinearGradient(0,ph*.55,0,ph);g.addColorStop(0,'#12121100');g.addColorStop(1,'#121211');x.fillStyle=g;x.fillRect(0,0,W,ph);
-  const F='-apple-system,"SF Pro Display",system-ui,sans-serif',L=80,st=SH.fmt==='story';let y=ph+(st?70:40);
-  const fit=(t,mw)=>{t=String(t);while(x.measureText(t).width>mw&&t.length>4)t=t.slice(0,-2)+'…';return t};
-  const d=ev?new Date(+ev.date.slice(0,4),+ev.date.slice(5,7)-1,+ev.date.slice(8,10)):null;
-  x.fillStyle='#ff4b3e';x.font=`600 34px ${F}`;x.fillText(d?`${d.getDate()} ${MES[d.getMonth()]} ${d.getFullYear()}`:'A minha fotografia',L,y);
-  y+=st?110:92;x.fillStyle='#efede8';x.font=`700 ${st?96:80}px ${F}`;x.fillText(fit(ev?ev.name:'Biblioteca',W-2*L),L,y);
-  const cells=[[nf(s.n),'fotos'],['ISO '+nf(s.iso),'ISO médio'],[s.fs[0]?'f/'+s.fs[0][0]:'–','abertura preferida'],[s.cam[0]?s.cam[0][0]:'–','câmara'],[s.lens[0]?s.lens[0][0]:'–','objetiva preferida']];
-  y+=st?90:60;const gap=st?150:118;
-  cells.forEach(([v,l],i)=>{const cx=i<4?L+(i%2)*(W-2*L)/2:L,cy=y+Math.floor(i/2)*gap;
-    x.fillStyle='#efede8';x.font=`700 ${i<4?60:46}px ${F}`;x.fillText(fit(v,i<4?(W-2*L)/2-24:W-2*L),cx,cy+60);
-    x.fillStyle='#a29f98';x.font=`400 30px ${F}`;x.fillText(l,cx,cy+104)});
-  x.fillStyle='#ff4b3e';x.beginPath();x.arc(L+18,H-80,18,0,7);x.fill();x.fillStyle='#efede8';x.font=`700 36px ${F}`;x.fillText('teexj.raw',L+50,H-68);
+  const [im]=await Promise.all([cov?imgOf('/api/cover/'+cov.id):null,TeexShare.fonts('/')]);
+  if(tok!==SH.tok)return;
+  const c=document.createElement('canvas');
+  TeexShare.draw(c,{fmt:SH.fmt,tpl:SH.tpl,title:$('#shtitle').value,kicker:$('#shkick').value.trim(),
+    date:ev?new Date(+ev.date.slice(0,4),+ev.date.slice(5,7)-1,+ev.date.slice(8,10)):null,cover:im,logo:SH.logo,
+    stats:{n:rows.length,iso:isoR.length?Math.round(isoR.reduce((a,r)=>a+r.iso,0)/isoR.length):0,f:fs[0]?.[0],cam:cam[0]?.[0],lens:lens[0]?.[0]}});
   $('#shimg').src=c.toDataURL('image/png');
   SH.blob=await new Promise(r=>c.toBlob(r,'image/png'));
-  SH.name=`${(ev?ev.name:'biblioteca').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'teexj'} ${SH.fmt}.png`;
+  SH.name=`${($('#shtitle').value||'teexj').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'teexj'} ${SH.fmt}.png`;
   const canShare=!!(navigator.canShare&&SH.blob&&navigator.canShare({files:[new File([SH.blob],SH.name,{type:'image/png'})]}));
   $('#shgo').hidden=!canShare;
   $('#shn').innerHTML=canShare?'Toca em <b>Partilhar…</b> e escolhe Instagram ou Guardar imagem.':'Toca sem largar na imagem › <b>Guardar na Fotografias</b>. Depois publica-a no Instagram.';
 }
+let shT=0;const later2=()=>{clearTimeout(shT);shT=setTimeout(drawShare,300)};
+$('#shtitle').addEventListener('input',e=>{const t=titles();t[$('#shs').value]=e.target.value;localStorage.shareTitles=JSON.stringify(t);later2()});
+$('#shkick').addEventListener('input',e=>{localStorage.shareKick=e.target.value;later2()});
+$('#sht').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;SH.tpl=b.dataset.t;localStorage.shareTpl=SH.tpl;for(const x of $('#sht').children)x.setAttribute('aria-pressed',x===b);drawShare()});
+$('#shlogo').addEventListener('click',()=>$('#shlf').click());
+$('#shlf').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const r=await fetch('/api/logo',{method:'POST',body:f,credentials:'same-origin'});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Erro '+r.status);await loadLogo();drawShare();toast('Logótipo guardado no PC.')}
+  catch(err){toast(err.message)}
+});
+$('#shnologo').addEventListener('click',async()=>{await fetch('/api/logo',{method:'DELETE',credentials:'same-origin'});await loadLogo();drawShare()});
 $('#bsh').addEventListener('click',openShare);
 $('#shx').addEventListener('click',()=>$('#shr').hidden=true);
-$('#shs').addEventListener('change',drawShare);
+$('#shs').addEventListener('change',()=>{setTitle();drawShare()});
 $('#shf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;SH.fmt=b.dataset.r;for(const x of $('#shf').children)x.setAttribute('aria-pressed',x===b);drawShare()});
 $('#shgo').addEventListener('click',async()=>{try{await navigator.share({files:[new File([SH.blob],SH.name,{type:'image/png'})]})}catch(e){}});
 

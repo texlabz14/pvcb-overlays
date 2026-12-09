@@ -19,6 +19,20 @@ use tiny_http::{Header, Request, Response, Server};
 
 const PAGE: &str = include_str!("../../src/remote.html");
 const ICON: &[u8] = include_bytes!("../icons/128x128@2x.png");
+const SHARE_JS: &str = include_str!("../../src/share.js");
+const FONT_DISP: &[u8] = include_bytes!("../../src/fonts/InterTight.woff2");
+const FONT_MONO: &[u8] = include_bytes!("../../src/fonts/JetBrainsMono.woff2");
+
+/// The photographer's logo for the share card, PNG or JPEG.
+pub fn logo_kind(b: &[u8]) -> Option<&'static str> {
+    if b.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if b.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("image/jpeg")
+    } else {
+        None
+    }
+}
 
 #[derive(Serialize, Deserialize, Clone, Default, PartialEq)]
 #[serde(default)]
@@ -311,6 +325,9 @@ impl Hub {
         let res = match (method.as_str(), path.as_str()) {
             ("GET", "/") => html(PAGE),
             ("GET", "/icon.png") => bytes(ICON.to_vec(), "image/png", true),
+            ("GET", "/share.js") => text(SHARE_JS, "text/javascript; charset=utf-8"),
+            ("GET", "/fonts/InterTight.woff2") => bytes(FONT_DISP.to_vec(), "font/woff2", true),
+            ("GET", "/fonts/JetBrainsMono.woff2") => bytes(FONT_MONO.to_vec(), "font/woff2", true),
             ("GET", "/manifest.json") => text(
                 r##"{"name":"teexj.raw","short_name":"teexj.raw","display":"standalone","background_color":"#121211","theme_color":"#121211","start_url":"/","icons":[{"src":"/icon.png","sizes":"256x256","type":"image/png"}]}"##,
                 "application/manifest+json",
@@ -363,6 +380,35 @@ impl Hub {
     fn api(&self, method: &str, path: &str, url: &str, req: &mut Request) -> Resp {
         match (method, path) {
             ("GET", "/api/upload") | ("POST", "/api/upload") => self.upload(method, url, req),
+            ("GET", "/api/logo") => match fs::read(self.logo_path()) {
+                Ok(b) => match logo_kind(&b) {
+                    Some(ct) => bytes(b, ct, false),
+                    None => status(404, "Sem logótipo"),
+                },
+                Err(_) => status(404, "Sem logótipo"),
+            },
+            ("POST", "/api/logo") => {
+                let mut b = Vec::new();
+                let _ = req.as_reader().take(6 * 1024 * 1024 + 1).read_to_end(&mut b);
+                if b.len() > 6 * 1024 * 1024 {
+                    return status(413, "O logótipo tem de ter menos de 6 MB.");
+                }
+                if logo_kind(&b).is_none() {
+                    return status(415, "O logótipo tem de ser PNG ou JPEG.");
+                }
+                match fs::write(self.logo_path(), &b) {
+                    Ok(_) => {
+                        (self.notify)("logo", json!({}));
+                        json_resp(&json!({ "ok": true }))
+                    }
+                    Err(e) => status(500, &format!("Não consegui guardar: {e}")),
+                }
+            }
+            ("DELETE", "/api/logo") => {
+                let _ = fs::remove_file(self.logo_path());
+                (self.notify)("logo", json!({}));
+                json_resp(&json!({ "ok": true }))
+            }
             ("GET", "/api/library") => {
                 let lib = self.library();
                 let events: Vec<Value> = lib["events"].as_array().cloned().unwrap_or_default().into_iter().map(|e| {
@@ -567,6 +613,10 @@ fn pct_decode(s: &str) -> String {
 
 impl Hub {
     /// The PC app's library (events and per-photo stats), saved next to inbox.json.
+    pub fn logo_path(&self) -> PathBuf {
+        self.store.with_file_name("logo.img")
+    }
+
     fn library(&self) -> Value {
         fs::read_to_string(self.store.with_file_name("library.json"))
             .ok()

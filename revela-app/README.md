@@ -64,9 +64,9 @@ As pré-visualizações ficam em `%LOCALAPPDATA%\pt.pessoal.revela\` e podem ser
 
 A R7 não tem FTP. Em vez disso: a câmara passa as fotos para o iPhone (Camera Connect, envio automático) e, na página do teexj.raw no iPhone, o botão **Enviar** manda-as para a pasta de chegada do PC, pelo Tailscale. O envio vai aos pedaços de 4 MB: se a rede cair, continua onde parou. Se o Safari fechar a página, escolhe as mesmas fotos outra vez e ele só manda o que falta. Mantém o ecrã ligado enquanto envia.
 
-### Imagem para o Instagram no iPhone
+### Imagem para o Instagram (PC e iPhone)
 
-No iPhone, o botão **Story** faz a mesma imagem que o separador Partilhar do PC (Story 9:16 ou Post 4:5, de um evento ou da biblioteca toda). Toca sem largar na imagem › Guardar na Fotografias.
+Três modelos: **Cinema** (foto a toda a altura), **Moldura** (foto num cartão sobre a própria foto desfocada) e **Visor** (cantos de visor e dados da câmara). Formato Story 9:16 ou Post 4:5. Podes mudar o título e pôr a tua assinatura (@). O teu logótipo (PNG com fundo transparente fica melhor) escolhe-se no PC ou no iPhone e fica guardado no PC para os dois. A cor de destaque vem da própria foto.
 
 ### No iPhone também há
 
