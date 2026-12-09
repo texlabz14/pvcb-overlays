@@ -35,6 +35,9 @@ h1,h2{margin:0;letter-spacing:-.015em;line-height:1.1}
 header{position:sticky;top:0;z-index:5;background:#121211f0;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:calc(var(--st) + 10px) 14px 10px;border-bottom:1px solid var(--line)}
 .hrow{display:flex;align-items:center;gap:10px}
 .logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:20px}
+.logo svg{flex:none}
+.hrow .btn{padding:0 12px}
+@media(max-width:360px){.logo{font-size:0;gap:0}}
 .sp{flex:1}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:10px}
 .seg button{flex:1;min-height:38px;border:0;background:none;color:var(--mut);font-size:15px}
@@ -78,6 +81,12 @@ main{padding:8px 6px calc(var(--sb) + 24px)}
 .up .bar{height:6px;background:var(--pan2);border-radius:3px;overflow:hidden;margin-top:4px}
 .up .bar i{display:block;height:100%;background:var(--acc);width:0}
 .up .wt{color:#ffb3ab}
+.shr{position:fixed;inset:0;z-index:12;background:#0c0c0b;overflow:auto;padding:calc(var(--st) + 6px) 12px calc(var(--sb) + 20px)}
+.shr .vtop{position:sticky;top:0;z-index:1;background:#0c0c0b;padding:0 0 6px}
+.shr select{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--pan2);color:var(--ink);font:inherit;padding:0 10px;margin-top:6px}
+.shr .seg{margin:10px 0}
+.shr img{display:block;width:100%;max-width:440px;margin:6px auto 10px;border-radius:10px;box-shadow:0 10px 40px #000a;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+.shr .btn{width:100%;margin-top:6px}
 .fil{display:flex;gap:8px;margin-top:8px}
 .fil select{flex:1;min-height:38px;border-radius:10px;border:1px solid var(--line);background:var(--pan2);color:var(--ink);font:inherit;font-size:15px;padding:0 8px}
 textarea,.sheet input{width:100%;background:var(--pan2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;color:inherit;-webkit-user-select:text;user-select:text}
@@ -118,6 +127,7 @@ textarea{min-height:110px}
     <div class="hrow">
       <div class="logo"><svg width="22" height="22" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#ff4b3e" stroke-width="3"/><circle cx="14" cy="14" r="5" fill="#ff4b3e"/></svg>teexj.raw</div>
       <span class="sp"></span>
+      <button class="btn" id="bsh" aria-label="Imagem para o Instagram">Story</button>
       <button class="btn" id="bup">Enviar</button>
       <button class="btn pri" id="bimp" disabled>Importar</button>
       <input type="file" id="fin" multiple accept="image/*,.cr3,.CR3,.cr2,.CR2,.jpg,.jpeg" hidden>
@@ -145,6 +155,15 @@ textarea{min-height:110px}
 <div class="cmp" id="cmp" hidden>
   <div class="vtop"><button class="x" id="cx" aria-label="Fechar">×</button><h2 style="font-size:20px">Comparar momento</h2></div>
   <div id="cards"></div>
+</div>
+
+<div class="shr" id="shr" hidden>
+  <div class="vtop"><button class="x" id="shx" aria-label="Fechar">×</button><h2 style="font-size:20px">Imagem para o Instagram</h2></div>
+  <select id="shs" aria-label="O quê"></select>
+  <div class="seg" id="shf"><button data-r="story" aria-pressed="true">Story 9:16</button><button data-r="post" aria-pressed="false">Post 4:5</button></div>
+  <img id="shimg" alt="Imagem para o Instagram">
+  <p class="note" id="shn" style="text-align:center">Toca sem largar na imagem › <b>Guardar na Fotografias</b>. Depois publica-a no Instagram.</p>
+  <button class="btn pri" id="shgo" hidden>Partilhar…</button>
 </div>
 
 <div class="sheet" id="sheet" hidden><div id="sheetc"></div></div>
@@ -305,6 +324,58 @@ $('#sheet').addEventListener('click',async e=>{
     return}
   if(e.target.id==='ygo'){const name=$('#evn').value.trim();localStorage.revelaEv=name;$('#sheet').hidden=true;try{await api('/api/import',{name});toast('O PC está a importar.');S.version=null;poll()}catch(err){if(err.message!=='login')toast(err.message)}}
 });
+
+/* ---------- share image: the same card as the PC app ---------- */
+const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const nf=n=>Number(n).toLocaleString('pt-PT');
+const SH={lib:null,fmt:'story',blob:null};
+const cnt=(rows,key)=>{const m=new Map;for(const r of rows){const k=key(r);if(k==null||k==='')continue;m.set(k,(m.get(k)||0)+1)}return[...m].sort((a,b)=>b[1]-a[1])};
+async function openShare(){
+  $('#shr').hidden=false;$('#shimg').removeAttribute('src');$('#shn').textContent='A buscar as tuas estatísticas ao PC…';
+  try{SH.lib=await api('/api/library')}catch(e){if(e.message!=='login')$('#shn').textContent='Sem ligação ao PC.';return}
+  const evs=[...SH.lib.events].sort((a,b)=>b.date.localeCompare(a.date)),v=$('#shs').value;
+  $('#shs').innerHTML='<option value="all">Toda a biblioteca</option>'+evs.map(e=>`<option value="${e.id}">${esc(e.name)} (${esc(e.date.slice(8,10)+'/'+e.date.slice(5,7)+'/'+e.date.slice(0,4))})</option>`).join('');
+  $('#shs').value=[...$('#shs').options].some(o=>o.value===v)?v:(evs[0]?String(evs[0].id):'all');
+  drawShare();
+}
+const imgOf=src=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+async function drawShare(){
+  const L0=SH.lib;if(!L0)return;
+  if(!L0.events.length){$('#shimg').removeAttribute('src');$('#shn').textContent='Ainda não importaste fotos no PC. A imagem usa as estatísticas das importações.';$('#shgo').hidden=true;return}
+  const sc=$('#shs').value,ev=sc==='all'?null:L0.events.find(e=>e.id===+sc);
+  const rows=L0.photos.filter(p=>sc==='all'||p.e===+sc),isoR=rows.filter(r=>r.iso);
+  const s={n:rows.length,lens:cnt(rows,r=>r.lens),cam:cnt(rows,r=>r.cam),fs:cnt(rows,r=>r.f||null),iso:isoR.length?Math.round(isoR.reduce((a,r)=>a+r.iso,0)/isoR.length):0};
+  const c=document.createElement('canvas'),W=1080,H=SH.fmt==='story'?1920:1350;c.width=W;c.height=H;const x=c.getContext('2d');
+  x.fillStyle='#121211';x.fillRect(0,0,W,H);
+  const ph=Math.round(H*(SH.fmt==='story'?.5:.42));
+  const cov=ev?(ev.cover?ev:null):[...L0.events].sort((a,b)=>b.date.localeCompare(a.date)).find(e=>e.cover);
+  const im=cov?await imgOf('/api/cover/'+cov.id):null;
+  if(im){const r=Math.max(W/im.width,ph/im.height),w=im.width*r,h=im.height*r;x.drawImage(im,(W-w)/2,(ph-h)/2,w,h)}
+  else{const g=x.createLinearGradient(0,0,W,ph);g.addColorStop(0,'#3a2420');g.addColorStop(1,'#121211');x.fillStyle=g;x.fillRect(0,0,W,ph)}
+  const g=x.createLinearGradient(0,ph*.55,0,ph);g.addColorStop(0,'#12121100');g.addColorStop(1,'#121211');x.fillStyle=g;x.fillRect(0,0,W,ph);
+  const F='-apple-system,"SF Pro Display",system-ui,sans-serif',L=80,st=SH.fmt==='story';let y=ph+(st?70:40);
+  const fit=(t,mw)=>{t=String(t);while(x.measureText(t).width>mw&&t.length>4)t=t.slice(0,-2)+'…';return t};
+  const d=ev?new Date(+ev.date.slice(0,4),+ev.date.slice(5,7)-1,+ev.date.slice(8,10)):null;
+  x.fillStyle='#ff4b3e';x.font=`600 34px ${F}`;x.fillText(d?`${d.getDate()} ${MES[d.getMonth()]} ${d.getFullYear()}`:'A minha fotografia',L,y);
+  y+=st?110:92;x.fillStyle='#efede8';x.font=`700 ${st?96:80}px ${F}`;x.fillText(fit(ev?ev.name:'Biblioteca',W-2*L),L,y);
+  const cells=[[nf(s.n),'fotos'],['ISO '+nf(s.iso),'ISO médio'],[s.fs[0]?'f/'+s.fs[0][0]:'–','abertura preferida'],[s.cam[0]?s.cam[0][0]:'–','câmara'],[s.lens[0]?s.lens[0][0]:'–','objetiva preferida']];
+  y+=st?90:60;const gap=st?150:118;
+  cells.forEach(([v,l],i)=>{const cx=i<4?L+(i%2)*(W-2*L)/2:L,cy=y+Math.floor(i/2)*gap;
+    x.fillStyle='#efede8';x.font=`700 ${i<4?60:46}px ${F}`;x.fillText(fit(v,i<4?(W-2*L)/2-24:W-2*L),cx,cy+60);
+    x.fillStyle='#a29f98';x.font=`400 30px ${F}`;x.fillText(l,cx,cy+104)});
+  x.fillStyle='#ff4b3e';x.beginPath();x.arc(L+18,H-80,18,0,7);x.fill();x.fillStyle='#efede8';x.font=`700 36px ${F}`;x.fillText('teexj.raw',L+50,H-68);
+  $('#shimg').src=c.toDataURL('image/png');
+  SH.blob=await new Promise(r=>c.toBlob(r,'image/png'));
+  SH.name=`${(ev?ev.name:'biblioteca').replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'teexj'} ${SH.fmt}.png`;
+  const canShare=!!(navigator.canShare&&SH.blob&&navigator.canShare({files:[new File([SH.blob],SH.name,{type:'image/png'})]}));
+  $('#shgo').hidden=!canShare;
+  $('#shn').innerHTML=canShare?'Toca em <b>Partilhar…</b> e escolhe Instagram ou Guardar imagem.':'Toca sem largar na imagem › <b>Guardar na Fotografias</b>. Depois publica-a no Instagram.';
+}
+$('#bsh').addEventListener('click',openShare);
+$('#shx').addEventListener('click',()=>$('#shr').hidden=true);
+$('#shs').addEventListener('change',drawShare);
+$('#shf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;SH.fmt=b.dataset.r;for(const x of $('#shf').children)x.setAttribute('aria-pressed',x===b);drawShare()});
+$('#shgo').addEventListener('click',async()=>{try{await navigator.share({files:[new File([SH.blob],SH.name,{type:'image/png'})]})}catch(e){}});
 
 /* ---------- send photos to the PC (resumes where it stopped) ---------- */
 const CH=4*1024*1024,sleep=ms=>new Promise(r=>setTimeout(r,ms));

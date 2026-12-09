@@ -363,6 +363,25 @@ impl Hub {
     fn api(&self, method: &str, path: &str, url: &str, req: &mut Request) -> Resp {
         match (method, path) {
             ("GET", "/api/upload") | ("POST", "/api/upload") => self.upload(method, url, req),
+            ("GET", "/api/library") => {
+                let lib = self.library();
+                let events: Vec<Value> = lib["events"].as_array().cloned().unwrap_or_default().into_iter().map(|e| {
+                    json!({ "id": e["id"], "name": e["name"], "date": e["date"], "n": e["n"],
+                            "cover": e["cover"].as_str().map(|c| !c.is_empty()).unwrap_or(false) })
+                }).collect();
+                json_resp(&json!({ "events": events, "photos": lib["photos"] }))
+            }
+            ("GET", p) if p.starts_with("/api/cover/") => {
+                let id: i64 = p.trim_start_matches("/api/cover/").parse().unwrap_or(-1);
+                let lib = self.library();
+                let cover = lib["events"].as_array().and_then(|a| a.iter().find(|e| e["id"].as_i64() == Some(id)))
+                    .and_then(|e| e["cover"].as_str()).map(PathBuf::from);
+                // only the app's own preview cache is ever served
+                match cover.filter(|c| c.starts_with(&self.cache)).and_then(|c| fs::read(c).ok()) {
+                    Some(b) => bytes(b, "image/jpeg", true),
+                    None => status(404, "Sem capa"),
+                }
+            }
             ("GET", "/api/state") => {
                 let since: u64 = url.split("since=").nth(1).and_then(|s| s.split('&').next()).and_then(|s| s.parse().ok()).unwrap_or(u64::MAX);
                 let st = self.state.lock().unwrap();
@@ -547,6 +566,14 @@ fn pct_decode(s: &str) -> String {
 }
 
 impl Hub {
+    /// The PC app's library (events and per-photo stats), saved next to inbox.json.
+    fn library(&self) -> Value {
+        fs::read_to_string(self.store.with_file_name("library.json"))
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_else(|| json!({ "events": [], "photos": [] }))
+    }
+
     /// Resumable upload into the arrivals folder. GET says how much of the
     /// file the PC already has; POST appends one piece at that offset. When the
     /// last piece lands the file moves into the folder and the watcher reads it.
