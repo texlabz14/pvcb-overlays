@@ -37,6 +37,8 @@ pub struct Mark {
     pub pick: bool,
     pub rej: bool,
     pub done: bool,
+    pub color: Option<u8>, // Lightroom label: 0 red, 1 yellow, 2 green, 3 blue, 4 purple
+    pub caption: String,
 }
 
 #[derive(Serialize, Clone)]
@@ -229,13 +231,17 @@ impl Hub {
         self.state.lock().unwrap().photos.iter().filter(|p| !p.mark.done).cloned().collect()
     }
 
-    pub fn set_mark(&self, key: &str, rating: i32, pick: bool, rej: bool) -> bool {
+    pub fn set_mark(&self, key: &str, rating: i32, pick: bool, rej: bool, color: Option<u8>, caption: Option<String>) -> bool {
         let mut st = self.state.lock().unwrap();
         let Some(i) = st.photos.iter().position(|p| p.path == key || p.id == key) else { return false };
         let m = &mut st.photos[i].mark;
         m.rating = rating.clamp(0, 5);
         m.pick = pick;
         m.rej = rej;
+        m.color = color.filter(|c| *c < 5);
+        if let Some(c) = caption {
+            m.caption = c.chars().take(2000).collect();
+        }
         let (path, mark) = (st.photos[i].path.clone(), st.photos[i].mark.clone());
         st.stored.marks.insert(path, mark);
         self.save(&st);
@@ -377,7 +383,8 @@ impl Hub {
                             "cam": cam_name(&m.make, &m.model), "lens": m.lens, "iso": m.iso, "f": m.f, "ss": m.ss, "fl": m.fl.round(),
                             "score": score, "blur": p.analysis.sharp.map(|s| med > 0.0 && s < med * 0.35).unwrap_or(false),
                             "preview": p.analysis.preview.is_some(),
-                            "rating": p.mark.rating, "pick": p.mark.pick, "rej": p.mark.rej
+                            "rating": p.mark.rating, "pick": p.mark.pick, "rej": p.mark.rej,
+                            "color": p.mark.color, "caption": p.mark.caption
                         })
                     })
                     .collect();
@@ -393,10 +400,14 @@ impl Hub {
                     v["rating"].as_i64().unwrap_or(0) as i32,
                     v["pick"].as_bool().unwrap_or(false),
                     v["rej"].as_bool().unwrap_or(false),
+                    v["color"].as_u64().filter(|c| *c < 5).map(|c| c as u8),
+                    v["caption"].as_str().map(String::from),
                 );
                 if ok { json_resp(&json!({"ok": true})) } else { status(404, "Foto já não está na pasta de chegada") }
             }
             ("POST", "/api/import") => {
+                let v: Value = serde_json::from_str(&read_body(req)).unwrap_or(Value::Null);
+                let name: String = v["name"].as_str().unwrap_or("").chars().take(120).collect();
                 let mut st = self.state.lock().unwrap();
                 if st.importing {
                     return status(409, "Já está a importar");
@@ -404,7 +415,7 @@ impl Hub {
                 st.importing = true;
                 self.changed(&mut st, "importing");
                 drop(st);
-                (self.notify)("remote-import", json!({}));
+                (self.notify)("remote-import", json!({ "name": name }));
                 json_resp(&json!({"ok": true}))
             }
             ("GET", p) if p.starts_with("/img/") => {

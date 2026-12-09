@@ -326,7 +326,7 @@ function finishSession(){
 /* ---------- arrivals folder (fotos que chegam sozinhas; o iPhone escolhe) ---------- */
 function fromInbox(p){
   const a=p.analysis,m=a.meta,d=m.date?parseKey(m.date):new Date(p.modified);
-  return{path:p.path,name:p.name,size:p.size,modified:p.modified,cam:camName(m),lens:m.lens,iso:m.iso,f:m.f,ss:m.ss,fl:Math.round(m.fl),orient:m.orient||1,sharp:a.sharp,preview:a.preview,url:a.preview?fsrc(a.preview):NOPREV,date:d,key:m.date||dkey(d),rating:p.rating,pick:p.pick,rej:p.rej,pending:false};
+  return{path:p.path,name:p.name,size:p.size,modified:p.modified,cam:camName(m),lens:m.lens,iso:m.iso,f:m.f,ss:m.ss,fl:Math.round(m.fl),orient:m.orient||1,sharp:a.sharp,preview:a.preview,url:a.preview?fsrc(a.preview):NOPREV,date:d,key:m.date||dkey(d),rating:p.rating,pick:p.pick,rej:p.rej,color:p.color??null,caption:p.caption||'',pending:false};
 }
 async function openInbox(){
   if(S.busy)return false;
@@ -344,12 +344,12 @@ function inboxChanged(){clearTimeout(it);it=setTimeout(async()=>{
   S.inboxCount=list.length;
   if(S.inbox&&!S.busy){
     const by=new Map(S.files.map(f=>[f.path,f]));
-    S.files=list.map(p=>{const f=by.get(p.path);if(f){f.rating=p.rating;f.pick=p.pick;f.rej=p.rej;return f}return fromInbox(p)});
+    S.files=list.map(p=>{const f=by.get(p.path);if(f){f.rating=p.rating;f.pick=p.pick;f.rej=p.rej;f.color=p.color??null;if(document.activeElement?.id!=='cap'||S.files[S.cur]!==f)f.caption=p.caption||'';return f}return fromInbox(p)});
     if(!S.files.length)S.inbox=false;
     finishSession();renderCull();
   }else renderEmpty();
 },300)}
-const syncMark=f=>{if(S.inbox)invoke('inbox_mark',{path:f.path,rating:f.rating,pick:f.pick,rej:f.rej}).catch(()=>{})};
+const syncMark=f=>{if(S.inbox)invoke('inbox_mark',{path:f.path,rating:f.rating,pick:f.pick,rej:f.rej,color:f.color??null,caption:f.caption||''}).catch(()=>{})};
 let lt=0;function later(){if(lt)return;lt=setTimeout(()=>{lt=0;renderCull()},350)}
 
 /* ---------- names, folders and metadata: variables as in Photo Mechanic ---------- */
@@ -529,11 +529,11 @@ $('#loupe').addEventListener('click',e=>{
   if(e.target.closest('#brej'))edit(f=>{f.rej=!f.rej;if(f.rej){f.pick=false;f.rating=0}});
   if(e.target.closest('#badd'))toggleCmp(S.cur);
   const c=e.target.closest('[data-col]');if(c)edit(f=>{const n=+c.dataset.col;f.color=n<0||f.color===n?null:n});
-  if(e.target.closest('#capall')){const f=S.files[S.cur],t=S.files.filter(g=>g.pick&&g!==f);t.forEach(g=>g.caption=f.caption);toast(`Legenda posta em ${pl(t.length,'foto escolhida','fotos escolhidas')}.`);renderSheet()}
+  if(e.target.closest('#capall')){const f=S.files[S.cur],t=S.files.filter(g=>g.pick&&g!==f);t.forEach(g=>{g.caption=f.caption;syncMark(g)});toast(`Legenda posta em ${pl(t.length,'foto escolhida','fotos escolhidas')}.`);renderSheet()}
   if(e.target.id==='big')openModal();
 });
 $('#loupe').addEventListener('input',e=>{if(e.target.id==='cap'){const f=S.files[S.cur];f.caption=e.target.value;$('#capall').disabled=!(f.caption&&S.files.some(g=>g.pick&&g!==f))}});
-$('#loupe').addEventListener('change',e=>{if(e.target.id==='cap')renderSheet()});
+$('#loupe').addEventListener('change',e=>{if(e.target.id==='cap'){syncMark(S.files[S.cur]);renderSheet()}});
 $('#fmin').addEventListener('change',e=>{S.fmin=+e.target.value;renderSheet()});
 $('#fcol').addEventListener('change',e=>{S.fcol=e.target.value;renderSheet()});
 $('#tsize').addEventListener('input',e=>setSize(+e.target.value));
@@ -777,10 +777,10 @@ window.addEventListener('hashchange',route);
     renderCull();
   });
   await listen('inbox',inboxChanged);
-  await listen('remote-import',async()=>{
+  await listen('remote-import',async ev=>{
     let done=false;
     const only=cfg.onlyPicks;cfg.onlyPicks=true;
-    try{if(!S.busy&&(S.inbox||await openInbox())){S.filter='all';done=await doImport(true)}}catch(e){}
+    try{if(!S.busy&&(S.inbox||await openInbox())){S.filter='all';S.fmin=0;S.fcol='any';const nm=(ev.payload?.name||'').trim();if(nm){S.name=nm;$('#evname').value=nm}done=await doImport(true)}}catch(e){}
     cfg.onlyPicks=only;
     if(!done)invoke('inbox_import_finished',{summary:{ok:false,text:cfg.dest?'Não havia fotos escolhidas para importar.':'Falta escolher a pasta das fotos nas Definições do PC.'}});
   });

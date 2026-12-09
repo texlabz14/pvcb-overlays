@@ -365,8 +365,8 @@ fn inbox_list(hub: State<Arc<Hub>>) -> Vec<remote::Photo> {
 }
 
 #[tauri::command]
-fn inbox_mark(hub: State<Arc<Hub>>, path: String, rating: i32, pick: bool, rej: bool) -> bool {
-    hub.set_mark(&path, rating, pick, rej)
+fn inbox_mark(hub: State<Arc<Hub>>, path: String, rating: i32, pick: bool, rej: bool, color: Option<u8>, caption: Option<String>) -> bool {
+    hub.set_mark(&path, rating, pick, rej, color, caption)
 }
 
 #[tauri::command]

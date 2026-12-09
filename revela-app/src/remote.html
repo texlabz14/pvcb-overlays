@@ -68,6 +68,17 @@ main{padding:8px 6px calc(var(--sb) + 24px)}
 .vbot{background:#000;padding:8px 10px calc(var(--sb) + 10px)}
 .info{font-size:13px;color:var(--mut);text-align:center;min-height:19px}
 .info .wt{color:#ffb3ab}
+.cols{display:flex;justify-content:center;gap:12px;margin:2px 0 8px}
+.cols button{width:32px;height:32px;border-radius:50%;border:2px solid transparent;padding:0}
+.cols button.on{border-color:#fff;box-shadow:0 0 0 2px #000 inset}
+.cols button.none{background:var(--pan2);color:var(--mut);font-size:16px}
+.th .cb{position:absolute;left:0;right:0;bottom:0;height:4px;z-index:1}
+.th .cap{position:absolute;top:3px;right:3px;background:#000c;color:#fff;font-size:10px;padding:0 4px;border-radius:3px}
+.fil{display:flex;gap:8px;margin-top:8px}
+.fil select{flex:1;min-height:38px;border-radius:10px;border:1px solid var(--line);background:var(--pan2);color:var(--ink);font:inherit;font-size:15px;padding:0 8px}
+textarea,.sheet input{width:100%;background:var(--pan2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;color:inherit;-webkit-user-select:text;user-select:text}
+textarea{min-height:110px}
+.acts.a3{grid-template-columns:1fr 1fr 1fr}
 .stars{display:flex;justify-content:center;gap:2px;margin:4px 0}
 .stars button{width:48px;height:48px;border:0;background:none;font-size:30px;color:#4d4b47;padding:0}
 .stars button.on{color:var(--ink)}
@@ -106,7 +117,9 @@ main{padding:8px 6px calc(var(--sb) + 24px)}
       <button class="btn pri" id="bimp" disabled>Importar</button>
     </div>
     <div id="count">A ligar ao PC…</div>
-    <div class="seg" id="filt"><button data-f="all" aria-pressed="true">Todas</button><button data-f="picks" aria-pressed="false">Escolhidas</button><button data-f="unrated" aria-pressed="false">Sem nota</button></div>
+    <div class="seg" id="filt"><button data-f="all" aria-pressed="true">Todas</button><button data-f="picks" aria-pressed="false">Escolhidas</button><button data-f="unrated" aria-pressed="false">Sem nota</button><button data-f="rej" aria-pressed="false">Rejeitadas</button></div>
+    <div class="fil"><select id="fmin" aria-label="Nota mínima"><option value="0">Qualquer nota</option><option value="1">★ ou mais</option><option value="2">★★ ou mais</option><option value="3">★★★ ou mais</option><option value="4">★★★★ ou mais</option><option value="5">★★★★★</option></select>
+    <select id="fcol" aria-label="Cor"><option value="any">Qualquer cor</option><option value="none">Sem cor</option><option value="0">Vermelho</option><option value="1">Amarelo</option><option value="2">Verde</option><option value="3">Azul</option><option value="4">Roxo</option></select></div>
   </header>
   <main><div class="grid" id="grid"></div></main>
 </section>
@@ -117,7 +130,8 @@ main{padding:8px 6px calc(var(--sb) + 24px)}
   <div class="vbot">
     <div class="info" id="vinfo"></div>
     <div class="stars" id="vstars"></div>
-    <div class="acts"><button class="btn" id="vpick">Escolher</button><button class="btn" id="vrej">Rejeitar</button></div>
+    <div class="cols" id="vcols"></div>
+    <div class="acts a3"><button class="btn" id="vpick">Escolher</button><button class="btn" id="vrej">Rejeitar</button><button class="btn" id="vcap">Legenda</button></div>
   </div>
 </div>
 
@@ -137,7 +151,8 @@ const pad=n=>String(n).padStart(2,'0');
 const ss=t=>!t?'':t>=1?(+t.toFixed(1))+' s':'1/'+Math.round(1/t);
 const GAP=3000;
 const parseKey=k=>new Date(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8,10),+k.slice(11,13)||0,+k.slice(14,16)||0,+k.slice(17,19)||0);
-const S={photos:[],version:null,filter:'all',cur:-1,importing:false,lastImport:null,folder:true,cmp:null};
+const COLS=['#e5484d','#f5c518','#30a46c','#3e8ef7','#9d5bd2'],CN=['Vermelho','Amarelo','Verde','Azul','Roxo'];
+const S={fmin:0,fcol:'any',photos:[],version:null,filter:'all',cur:-1,importing:false,lastImport:null,folder:true,cmp:null};
 let tt;function toast(t){$('#toast').textContent=t;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,3500)}
 
 async function api(path,body){
@@ -172,17 +187,17 @@ setInterval(()=>{if(!document.hidden&&$('#login').hidden)poll()},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
 
 async function mark(p,ch){
-  const before={rating:p.rating,pick:p.pick,rej:p.rej};Object.assign(p,ch);
+  const before={rating:p.rating,pick:p.pick,rej:p.rej,color:p.color,caption:p.caption};Object.assign(p,ch);
   if(ch.pick)p.rej=false;if(ch.rej){p.pick=false;p.rating=0}if(ch.rating)p.rej=false;
   render();refreshViewerBar();
-  try{const j=await api('/api/mark',{id:p.id,rating:p.rating,pick:p.pick,rej:p.rej});}
+  try{const j=await api('/api/mark',{id:p.id,rating:p.rating,pick:p.pick,rej:p.rej,color:p.color??null,caption:p.caption||''});}
   catch(e){Object.assign(p,before);render();refreshViewerBar();if(e.message!=='login')toast('Não gravou: '+e.message)}
 }
 
 /* ---------- grid ---------- */
-const keep=p=>S.filter==='picks'?p.pick:S.filter==='unrated'?!p.rating&&!p.pick&&!p.rej:true;
+const keep=p=>(S.filter==='picks'?p.pick:S.filter==='unrated'?!p.rating&&!p.pick&&!p.rej:S.filter==='rej'?p.rej:true)&&(!S.fmin||p.rating>=S.fmin)&&(S.fcol==='any'||(S.fcol==='none'?p.color==null:p.color===+S.fcol));
 function groups(){const g=[];let cur=null;S.photos.forEach((p,i)=>{if(!cur||Math.abs(p.d-S.photos[i-1].d)>GAP){cur=[];g.push(cur)}cur.push(i)});return g}
-function thumb(i){const p=S.photos[i];return `<button class="th${p.rej?' rej':''}" data-i="${i}"><img src="/img/${esc(p.id)}/t" alt="" loading="lazy" decoding="async">${p.blur?'<span class="warn">Tremida?</span>':''}<span class="m"><span>${'★'.repeat(p.rating)}</span>${p.pick?'<span class="flag"></span>':''}</span></button>`}
+function thumb(i){const p=S.photos[i];return `<button class="th${p.rej?' rej':''}" data-i="${i}"><img src="/img/${esc(p.id)}/t" alt="" loading="lazy" decoding="async">${p.blur?'<span class="warn">Tremida?</span>':''}${p.caption?'<span class="cap">L</span>':''}${p.color!=null?`<i class="cb" style="background:${COLS[p.color]}"></i>`:''}<span class="m"><span>${'★'.repeat(p.rating)}</span>${p.pick?'<span class="flag"></span>':''}</span></button>`}
 function render(){
   const n=S.photos.length,picks=S.photos.filter(p=>p.pick).length;
   $('#count').textContent=!S.folder?'Escolhe a pasta de chegada no PC (Definições).':S.importing?`A importar no PC…`:`${n} ${n===1?'foto':'fotos'} à espera · ${picks} ${picks===1?'escolhida':'escolhidas'}`;
@@ -200,10 +215,13 @@ $('#grid').addEventListener('click',e=>{
   const g=e.target.closest('[data-g]');if(g){openCmp(groups()[+g.dataset.g]);return}
   const t=e.target.closest('.th');if(t)openViewer(+t.dataset.i);
 });
+$('#fmin').addEventListener('change',e=>{S.fmin=+e.target.value;render()});
+$('#fcol').addEventListener('change',e=>{S.fcol=e.target.value;render()});
 $('#filt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.filter=b.dataset.f;for(const x of $('#filt').children)x.setAttribute('aria-pressed',x===b);render()});
 
 /* ---------- viewer ---------- */
 let list=[];
+$('#vcols').innerHTML=COLS.map((c,i)=>`<button data-c="${i}" style="background:${c}" aria-label="${CN[i]}"></button>`).join('')+'<button data-c="-1" class="none" aria-label="Sem cor">×</button>';
 $('#vstars').innerHTML=[1,2,3,4,5].map(n=>`<button data-r="${n}" aria-label="${n} estrelas">★</button>`).join('');
 function openViewer(i){
   list=S.photos.map((p,j)=>j).filter(j=>keep(S.photos[j]));
@@ -232,9 +250,17 @@ function refreshViewerBar(){
   [...$('#vstars').children].forEach((b,k)=>b.classList.toggle('on',k<p.rating));
   $('#vpick').classList.toggle('on',p.pick);$('#vpick').textContent=p.pick?'Escolhida':'Escolher';
   $('#vrej').classList.toggle('on',p.rej);
+  [...$('#vcols').children].forEach((b,k)=>b.classList.toggle('on',k===p.color));
+  $('#vcap').classList.toggle('on',!!p.caption);
 }
 $('#vstars').addEventListener('click',e=>{const b=e.target.closest('[data-r]');const p=S.photos[S.cur];if(b&&p){const n=+b.dataset.r;mark(p,{rating:p.rating===n?0:n})}});
 $('#vpick').addEventListener('click',()=>{const p=S.photos[S.cur];if(p)mark(p,{pick:!p.pick})});
+$('#vcols').addEventListener('click',e=>{const b=e.target.closest('[data-c]');const p=S.photos[S.cur];if(b&&p){const n=+b.dataset.c;mark(p,{color:n<0||p.color===n?null:n})}});
+$('#vcap').addEventListener('click',()=>{
+  const p=S.photos[S.cur];if(!p)return;const others=S.photos.filter(x=>x.pick&&x!==p).length;
+  $('#sheetc').innerHTML=`<h2>Legenda</h2><p class="note">${esc(p.name)}</p><textarea id="ctext" placeholder="O que se vê nesta foto">${esc(p.caption||'')}</textarea><button class="btn pri" id="csave">Guardar</button>${others?`<button class="btn" id="call">Guardar e pôr nas ${others} escolhidas</button>`:''}<button class="btn" id="nno">Cancelar</button>`;
+  $('#sheet').hidden=false;setTimeout(()=>$('#ctext').focus(),50);
+});
 $('#vrej').addEventListener('click',()=>{const p=S.photos[S.cur];if(p)mark(p,{rej:!p.rej})});
 $('#vx').addEventListener('click',()=>{unzoom();$('#viewer').hidden=true;render()});
 function unzoom(){for(const s of $('#track').querySelectorAll('.slide.z'))s.classList.remove('z');$('#track').classList.remove('lock')}
@@ -260,12 +286,17 @@ $('#cx').addEventListener('click',()=>{$('#cmp').hidden=true;render()});
 /* ---------- import on the PC ---------- */
 $('#bimp').addEventListener('click',()=>{
   const n=S.photos.filter(p=>p.pick).length;
-  $('#sheetc').innerHTML=`<h2>Importar ${n} ${n===1?'foto escolhida':'fotos escolhidas'}?</h2><p class="note">O PC copia-as (ou move-as, conforme as definições de lá) para as pastas por data, com as estrelas para o Lightroom.</p><button class="btn pri" id="ygo">Importar no PC</button><button class="btn" id="nno">Cancelar</button>`;
+  $('#sheetc').innerHTML=`<h2>Importar ${n} ${n===1?'foto escolhida':'fotos escolhidas'}?</h2><p class="note">O PC copia-as (ou move-as, conforme as definições de lá) com os nomes, as pastas e os metadados que estão definidos no PC. Estrelas, cores e legendas vão para o Lightroom.</p><input id="evn" placeholder="Nome do evento (ex.: Gerês)" value="${esc(localStorage.revelaEv||'')}"><button class="btn pri" id="ygo">Importar no PC</button><button class="btn" id="nno">Cancelar</button>`;
   $('#sheet').hidden=false;
 });
 $('#sheet').addEventListener('click',async e=>{
   if(e.target.id==='nno'||e.target===$('#sheet')){$('#sheet').hidden=true;return}
-  if(e.target.id==='ygo'){$('#sheet').hidden=true;try{await api('/api/import',{});toast('O PC está a importar.');S.version=null;poll()}catch(err){if(err.message!=='login')toast(err.message)}}
+  if(e.target.id==='csave'||e.target.id==='call'){
+    const p=S.photos[S.cur],t=$('#ctext').value.trim();$('#sheet').hidden=true;if(!p)return;
+    await mark(p,{caption:t});
+    if(e.target.id==='call'){for(const x of S.photos.filter(x=>x.pick&&x!==p))await mark(x,{caption:t});toast('Legenda posta nas escolhidas.')}
+    return}
+  if(e.target.id==='ygo'){const name=$('#evn').value.trim();localStorage.revelaEv=name;$('#sheet').hidden=true;try{await api('/api/import',{name});toast('O PC está a importar.');S.version=null;poll()}catch(err){if(err.message!=='login')toast(err.message)}}
 });
 
 poll();

@@ -60,6 +60,10 @@ bloqueiam 5 minutos). “Novo PIN” nas Definições muda-o.
 As definições e as estatísticas ficam em `%APPDATA%\pt.pessoal.revela\`.
 As pré-visualizações ficam em `%LOCALAPPDATA%\pt.pessoal.revela\` e podem ser apagadas à vontade.
 
+### No iPhone também há
+
+Estrelas, cores, escolher, rejeitar, legendas (uma foto ou todas as escolhidas), filtros por nota e cor, e o nome do evento ao importar. O PC importa com os nomes, as pastas, a cópia de segurança e os metadados IPTC que definiste lá.
+
 ## Para programar
 
 - `src/index.html`: o ecrã (HTML, CSS e JavaScript, sem compilação)
