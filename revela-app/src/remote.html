@@ -74,6 +74,10 @@ main{padding:8px 6px calc(var(--sb) + 24px)}
 .cols button.none{background:var(--pan2);color:var(--mut);font-size:16px}
 .th .cb{position:absolute;left:0;right:0;bottom:0;height:4px;z-index:1}
 .th .cap{position:absolute;top:3px;right:3px;background:#000c;color:#fff;font-size:10px;padding:0 4px;border-radius:3px}
+.up{margin-top:8px;font-size:14px}
+.up .bar{height:6px;background:var(--pan2);border-radius:3px;overflow:hidden;margin-top:4px}
+.up .bar i{display:block;height:100%;background:var(--acc);width:0}
+.up .wt{color:#ffb3ab}
 .fil{display:flex;gap:8px;margin-top:8px}
 .fil select{flex:1;min-height:38px;border-radius:10px;border:1px solid var(--line);background:var(--pan2);color:var(--ink);font:inherit;font-size:15px;padding:0 8px}
 textarea,.sheet input{width:100%;background:var(--pan2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;color:inherit;-webkit-user-select:text;user-select:text}
@@ -114,9 +118,12 @@ textarea{min-height:110px}
     <div class="hrow">
       <div class="logo"><svg width="22" height="22" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#ff4b3e" stroke-width="3"/><circle cx="14" cy="14" r="5" fill="#ff4b3e"/></svg>Revela</div>
       <span class="sp"></span>
+      <button class="btn" id="bup">Enviar</button>
       <button class="btn pri" id="bimp" disabled>Importar</button>
+      <input type="file" id="fin" multiple accept="image/*,.cr3,.CR3,.cr2,.CR2,.jpg,.jpeg" hidden>
     </div>
     <div id="count">A ligar ao PC…</div>
+    <div class="up" id="upb" hidden><div id="upt"></div><div class="bar"><i id="upi"></i></div></div>
     <div class="seg" id="filt"><button data-f="all" aria-pressed="true">Todas</button><button data-f="picks" aria-pressed="false">Escolhidas</button><button data-f="unrated" aria-pressed="false">Sem nota</button><button data-f="rej" aria-pressed="false">Rejeitadas</button></div>
     <div class="fil"><select id="fmin" aria-label="Nota mínima"><option value="0">Qualquer nota</option><option value="1">★ ou mais</option><option value="2">★★ ou mais</option><option value="3">★★★ ou mais</option><option value="4">★★★★ ou mais</option><option value="5">★★★★★</option></select>
     <select id="fcol" aria-label="Cor"><option value="any">Qualquer cor</option><option value="none">Sem cor</option><option value="0">Vermelho</option><option value="1">Amarelo</option><option value="2">Verde</option><option value="3">Azul</option><option value="4">Roxo</option></select></div>
@@ -298,6 +305,66 @@ $('#sheet').addEventListener('click',async e=>{
     return}
   if(e.target.id==='ygo'){const name=$('#evn').value.trim();localStorage.revelaEv=name;$('#sheet').hidden=true;try{await api('/api/import',{name});toast('O PC está a importar.');S.version=null;poll()}catch(err){if(err.message!=='login')toast(err.message)}}
 });
+
+/* ---------- send photos to the PC (resumes where it stopped) ---------- */
+const CH=4*1024*1024,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const UP={queue:[],busy:false,done:0,total:0,skipped:0,failed:[],frac:0,wait:''};
+let wl=null;
+async function lock(){try{if(!wl&&navigator.wakeLock&&!document.hidden){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&UP.busy)lock()});
+const mb=b=>(b/1048576).toFixed(b<1048576*10?1:0)+' MB';
+function upRender(){
+  const on=UP.busy||UP.failed.length||(UP.total&&UP.done+UP.skipped<UP.total);$('#upb').hidden=!on;if(!on)return;
+  const left=UP.queue.reduce((s,f)=>s+f.size,0),cur=UP.queue[0];
+  $('#upt').innerHTML=UP.busy?`A enviar ${Math.min(UP.total,UP.done+UP.skipped+1)} de ${UP.total}${cur?' · '+esc(cur.name):''} · faltam ${mb(left-(cur?cur.size*UP.frac:0))}${UP.wait?` · <span class="wt">${esc(UP.wait)}</span>`:''}`
+    :`Enviadas ${UP.done} de ${UP.total}${UP.skipped?` (${UP.skipped} já estavam no PC)`:''}${UP.failed.length?`<br><span class="wt">${UP.failed.map(esc).join('<br>')}</span>`:''}`;
+  $('#upi').style.width=(UP.total?(UP.done+UP.skipped+(UP.busy?UP.frac:0))/UP.total*100:0)+'%';
+}
+async function upReq(method,q,body){
+  const r=await fetch('/api/upload?'+q,{method,body,credentials:'same-origin',cache:'no-store'});
+  if(r.status===401){showLogin();const e=new Error('login');e.fatal=true;throw e}
+  const j=await r.json().catch(()=>({}));
+  if(r.status===409&&j.offset!=null)return j;
+  if(!r.ok){const e=new Error(j.error||('Erro '+r.status));e.fatal=r.status>=400&&r.status<500;throw e}
+  return j;
+}
+async function sendFile(f){
+  const q=`name=${encodeURIComponent(f.name)}&size=${f.size}`;
+  let tries=0,j=null;
+  for(;;){
+    try{
+      if(!j)j=await upReq('GET',q);
+      if(j.done)return !!j.already;
+      UP.frac=j.offset/f.size;upRender();
+      const end=Math.min(f.size,j.offset+CH);
+      j=await upReq('POST',`${q}&offset=${j.offset}`,f.slice(j.offset,end));
+      tries=0;UP.wait='';
+    }catch(e){
+      if(e.fatal)throw e;
+      tries++;j=null;if(tries>12)throw new Error('sem rede há muito tempo');
+      UP.wait=`sem rede, tento outra vez (${tries})`;upRender();await sleep(Math.min(30000,1000*2**Math.min(tries,5)));
+    }
+  }
+}
+async function upRun(){
+  if(UP.busy)return;UP.busy=true;lock();upRender();
+  while(UP.queue.length){
+    const f=UP.queue[0];UP.frac=0;
+    try{(await sendFile(f))?UP.skipped++:UP.done++}
+    catch(e){if(e.message==='login'){UP.busy=false;return}UP.failed.push(`${f.name}: ${e.message}`)}
+    UP.queue.shift();UP.wait='';upRender();
+    if((UP.done+UP.skipped)%5===0)poll();
+  }
+  UP.busy=false;try{await wl?.release()}catch(e){}wl=null;upRender();S.version=null;poll();
+  toast(UP.failed.length?`Ficaram ${UP.failed.length} por enviar.`:`${UP.done} ${UP.done===1?'foto enviada':'fotos enviadas'} para o PC.`);
+}
+$('#bup').addEventListener('click',()=>$('#fin').click());
+$('#fin').addEventListener('change',e=>{
+  const fs=[...e.target.files].filter(f=>f.size>0);e.target.value='';if(!fs.length)return;
+  if(!UP.busy){UP.done=0;UP.skipped=0;UP.total=0;UP.failed=[]}
+  UP.queue.push(...fs);UP.total+=fs.length;upRun();
+});
+window.addEventListener('beforeunload',e=>{if(UP.busy){e.preventDefault();e.returnValue=''}});
 
 poll();
 }

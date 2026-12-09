@@ -60,6 +60,10 @@ bloqueiam 5 minutos). “Novo PIN” nas Definições muda-o.
 As definições e as estatísticas ficam em `%APPDATA%\pt.pessoal.revela\`.
 As pré-visualizações ficam em `%LOCALAPPDATA%\pt.pessoal.revela\` e podem ser apagadas à vontade.
 
+### Mandar fotos do terreno para o PC
+
+A R7 não tem FTP. Em vez disso: a câmara passa as fotos para o iPhone (Camera Connect, envio automático) e, na página do Revela no iPhone, o botão **Enviar** manda-as para a pasta de chegada do PC, pelo Tailscale. O envio vai aos pedaços de 4 MB: se a rede cair, continua onde parou. Se o Safari fechar a página, escolhe as mesmas fotos outra vez e ele só manda o que falta. Mantém o ecrã ligado enquanto envia.
+
 ### No iPhone também há
 
 Estrelas, cores, escolher, rejeitar, legendas (uma foto ou todas as escolhidas), filtros por nota e cor, e o nome do evento ao importar. O PC importa com os nomes, as pastas, a cópia de segurança e os metadados IPTC que definiste lá.

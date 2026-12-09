@@ -3,7 +3,7 @@
 //! A watcher reads each new photo in the arrivals folder, and a small web
 //! server lets the iPhone rate and pick them. No Tauri here: the app passes in
 //! a `notify` callback, so this module can be tested on its own.
-use crate::raw::{analyze_file, cache_key, walk, Analysis};
+use crate::raw::{analyze_file, cache_key, clean_seg, is_photo, walk, Analysis};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::hash_map::RandomState;
@@ -362,6 +362,7 @@ impl Hub {
 
     fn api(&self, method: &str, path: &str, url: &str, req: &mut Request) -> Resp {
         match (method, path) {
+            ("GET", "/api/upload") | ("POST", "/api/upload") => self.upload(method, url, req),
             ("GET", "/api/state") => {
                 let since: u64 = url.split("since=").nth(1).and_then(|s| s.split('&').next()).and_then(|s| s.parse().ok()).unwrap_or(u64::MAX);
                 let st = self.state.lock().unwrap();
@@ -505,6 +506,119 @@ fn keep_awake(on: bool) {
     }
     #[cfg(not(windows))]
     let _ = on;
+}
+
+/* ---------------------------------------------------------------- upload */
+
+/// Largest photo the phone may send, and largest piece per request.
+const MAX_FILE: u64 = 400 * 1024 * 1024;
+const MAX_CHUNK: u64 = 16 * 1024 * 1024;
+
+fn query(url: &str, key: &str) -> Option<String> {
+    let q = url.split_once('?')?.1;
+    q.split('&').find_map(|kv| {
+        let (k, v) = kv.split_once('=')?;
+        (k == key).then(|| pct_decode(v))
+    })
+}
+
+fn pct_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'%' if i + 2 < b.len() => {
+                match u8::from_str_radix(std::str::from_utf8(&b[i + 1..i + 3]).unwrap_or("zz"), 16) {
+                    Ok(v) => {
+                        out.push(v);
+                        i += 3;
+                        continue;
+                    }
+                    Err(_) => out.push(b'%'),
+                }
+            }
+            b'+' => out.push(b' '),
+            c => out.push(c),
+        }
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+impl Hub {
+    /// Resumable upload into the arrivals folder. GET says how much of the
+    /// file the PC already has; POST appends one piece at that offset. When the
+    /// last piece lands the file moves into the folder and the watcher reads it.
+    fn upload(&self, method: &str, url: &str, req: &mut Request) -> Resp {
+        let folder = self.config().folder;
+        if folder.is_empty() || !Path::new(&folder).is_dir() {
+            return status(409, "Escolhe a pasta de chegada no PC (Definições).");
+        }
+        let raw_name = query(url, "name").unwrap_or_default();
+        let base = raw_name.rsplit(['/', '\\']).next().unwrap_or("");
+        let name = clean_seg(base);
+        if name.is_empty() || name.starts_with('.') || !is_photo(Path::new(&name)) {
+            return status(415, "Só aceito fotos (JPEG, CR3, CR2…).");
+        }
+        let size: u64 = query(url, "size").and_then(|s| s.parse().ok()).unwrap_or(0);
+        if size == 0 || size > MAX_FILE {
+            return status(413, "Tamanho do ficheiro inválido.");
+        }
+        let folder = PathBuf::from(folder);
+        let final_path = folder.join(&name);
+        if fs::metadata(&final_path).map(|m| m.len() == size).unwrap_or(false) {
+            return json_resp(&json!({ "offset": size, "done": true, "already": true }));
+        }
+        let parts = folder.join(".revela-envio");
+        if let Err(e) = fs::create_dir_all(&parts) {
+            return status(500, &format!("Não consegui escrever na pasta de chegada: {e}"));
+        }
+        let part = parts.join(format!("{name}.{size}.part"));
+        let have = fs::metadata(&part).map(|m| m.len()).unwrap_or(0);
+        if method == "GET" {
+            return json_resp(&json!({ "offset": have, "done": false }));
+        }
+        let offset: u64 = query(url, "offset").and_then(|s| s.parse().ok()).unwrap_or(u64::MAX);
+        if offset != have {
+            return json_resp(&json!({ "offset": have, "error": "posição errada" })).with_status_code(409);
+        }
+        let mut buf = Vec::new();
+        if let Err(e) = req.as_reader().take(MAX_CHUNK + 1).read_to_end(&mut buf) {
+            return status(400, &format!("A ligação caiu a meio: {e}"));
+        }
+        if buf.is_empty() || buf.len() as u64 > MAX_CHUNK || have + buf.len() as u64 > size {
+            return status(400, "Pedaço com tamanho errado.");
+        }
+        let write = || -> std::io::Result<()> {
+            use std::io::Write;
+            let mut f = fs::OpenOptions::new().create(true).append(true).open(&part)?;
+            f.write_all(&buf)?;
+            f.sync_data()
+        };
+        if let Err(e) = write() {
+            return status(500, &format!("Não consegui gravar no PC: {e}"));
+        }
+        let now = have + buf.len() as u64;
+        if now < size {
+            return json_resp(&json!({ "offset": now, "done": false }));
+        }
+        // complete: never overwrite a different photo with the same name
+        let (stem, ext) = match name.rsplit_once('.') {
+            Some((a, b)) => (a.to_string(), b.to_string()),
+            None => (name.clone(), String::new()),
+        };
+        let mut target = final_path;
+        let mut n = 1;
+        while target.exists() {
+            target = folder.join(format!("{stem}_{n}.{ext}"));
+            n += 1;
+        }
+        if let Err(e) = fs::rename(&part, &target) {
+            return status(500, &format!("Não consegui acabar o ficheiro: {e}"));
+        }
+        json_resp(&json!({ "offset": size, "done": true }))
+    }
 }
 
 /* ------------------------------------------------------------- responses */
