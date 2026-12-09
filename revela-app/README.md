@@ -26,6 +26,14 @@ Pensada para Canon (CR3/CR2) e Lightroom Classic.
 4. No **Lightroom Classic**: Importar › **Adicionar** a partir dessa pasta. As estrelas,
    as rejeitadas e a etiqueta de cor das escolhidas vêm nos `.xmp`.
 
+## Como no Photo Mechanic
+
+- **Teclado:** `1`–`5` estrelas, `0` limpar, `6`–`9` cor (vermelho, amarelo, verde, azul, como no Lightroom), `T` ou `P` escolher, `X` rejeitar, `Espaço` ecrã inteiro, `Z` 100%, `+`/`−` tamanho das miniaturas, `Ctrl+Z` desfazer.
+- **Filtros:** escolhidas, sem nota, rejeitadas, nota mínima e cor.
+- **Legendas:** cada foto pode ter a sua; "Pôr esta legenda nas escolhidas" copia-a.
+- **Janela de importação:** destino, cópia de segurança noutro disco, pastas e nomes com variáveis (`{aaaa}`, `{mm}`, `{dd}`, `{evento}`, `{seq}`, `{original}`, `{camara}`, `{cidade}`…) e metadados IPTC (autor, copyright, local, cidade, país, palavras-chave, título, legenda).
+- Tudo vai para o `.xmp` de cada RAW, e o Lightroom Classic lê-o ao importar. Em Definições escolhes se o teu Lightroom usa os nomes das cores em português ou em inglês.
+
 ## Escolher no iPhone, fora de casa
 
 O PC fica em casa ligado, com o Revela aberto. As fotos chegam sozinhas a uma **pasta de chegada**

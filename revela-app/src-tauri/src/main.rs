@@ -14,7 +14,7 @@ mod raw;
 mod remote;
 use remote::Hub;
 use std::sync::Arc;
-use raw::{analyze_file, walk, cache_key, err, find_jpegs, orient, save_jpeg, xmp, Analysis, Res};
+use raw::{analyze_file, walk, cache_key, err, find_jpegs, orient, save_jpeg, xmp, clean_seg, Meta2, Analysis, Res};
 
 #[derive(Serialize)]
 struct Listed {
@@ -111,9 +111,12 @@ struct Item {
     path: String,
     name: String,
     date: String, // YYYY-MM-DD...
-    rating: i32,
-    pick: bool,
-    rej: bool,
+    #[serde(default)]
+    dir: String, // folder below the destination, segments split by \ or /
+    #[serde(default)]
+    file: String, // new file name without extension; empty keeps the original
+    #[serde(default)]
+    meta: Meta2,
 }
 
 #[derive(Serialize, Clone)]
@@ -131,41 +134,63 @@ struct ImportResult {
     folders: Vec<String>,
 }
 
-fn import_one(it: &Item, dest: &Path, mv: bool, label: &str) -> Res<(bool, PathBuf)> {
-    let d = &it.date;
-    if d.len() < 10 {
-        return Err(format!("{}: data desconhecida", it.name));
+fn folder_for(it: &Item, dest: &Path) -> Res<PathBuf> {
+    let mut folder = dest.to_path_buf();
+    let segs: Vec<String> = it.dir.split(['\\', '/']).map(clean_seg).filter(|s| !s.is_empty()).collect();
+    if segs.is_empty() {
+        let d = &it.date;
+        if d.len() < 10 {
+            return Err(format!("{}: data desconhecida", it.name));
+        }
+        folder = folder.join(&d[0..4]).join(format!("{}-{}-{}", &d[8..10], &d[5..7], &d[0..4]));
+    } else {
+        for s in segs {
+            folder.push(s);
+        }
     }
-    let folder = dest.join(&d[0..4]).join(format!("{}-{}-{}", &d[8..10], &d[5..7], &d[0..4]));
-    fs::create_dir_all(&folder).map_err(err)?;
-    let src = Path::new(&it.path);
-    let src_len = fs::metadata(src).map_err(err)?.len();
-    let mut target = folder.join(&it.name);
-    let mut skipped = false;
-    if target.exists() {
+    Ok(folder)
+}
+
+/// Copies one file to `folder`, verified. Returns (already there, final path).
+fn put(src: &Path, src_len: u64, folder: &Path, stem: &str, ext: &str, label: &str) -> Res<(bool, PathBuf)> {
+    fs::create_dir_all(folder).map_err(|e| format!("{label}: não consegui criar {} ({e})", folder.display()))?;
+    let name = |n: usize| if n == 0 { format!("{stem}.{ext}") } else { format!("{stem}_{n}.{ext}") };
+    let mut n = 0;
+    let mut target = folder.join(name(0));
+    while target.exists() {
         if fs::metadata(&target).map(|m| m.len()).unwrap_or(0) == src_len {
-            skipped = true; // the same photo was already imported
-        } else {
-            let stem = Path::new(&it.name).file_stem().and_then(|s| s.to_str()).unwrap_or("foto").to_string();
-            let ext = Path::new(&it.name).extension().and_then(|s| s.to_str()).unwrap_or("").to_string();
-            let mut n = 1;
-            while target.exists() {
-                target = folder.join(format!("{stem}_{n}.{ext}"));
-                n += 1;
-            }
+            return Ok((true, target)); // the same photo was already imported
         }
+        n += 1;
+        target = folder.join(name(n));
     }
-    if !skipped {
-        fs::copy(src, &target).map_err(|e| format!("{}: {e}", it.name))?;
-        if fs::metadata(&target).map(|m| m.len()).unwrap_or(0) != src_len {
-            return Err(format!("{}: a cópia ficou incompleta", it.name));
+    fs::copy(src, &target).map_err(|e| format!("{label}: {e}"))?;
+    if fs::metadata(&target).map(|m| m.len()).unwrap_or(0) != src_len {
+        let _ = fs::remove_file(&target);
+        return Err(format!("{label}: a cópia ficou incompleta em {}", folder.display()));
+    }
+    Ok((false, target))
+}
+
+fn import_one(it: &Item, dest: &Path, backup: Option<&Path>, mv: bool) -> Res<(bool, PathBuf)> {
+    let src = Path::new(&it.path);
+    let src_len = fs::metadata(src).map_err(|e| format!("{}: {e}", it.name))?.len();
+    let orig = Path::new(&it.name);
+    let ext = orig.extension().and_then(|s| s.to_str()).unwrap_or("").to_string();
+    let stem = Some(clean_seg(&it.file)).filter(|s| !s.is_empty()).unwrap_or_else(|| orig.file_stem().and_then(|s| s.to_str()).unwrap_or("foto").to_string());
+    let folder = folder_for(it, dest)?;
+    let is_jpeg = ext.eq_ignore_ascii_case("jpg") || ext.eq_ignore_ascii_case("jpeg");
+    let side = if is_jpeg { None } else { Some(xmp(&it.meta)) };
+    let (skipped, target) = put(src, src_len, &folder, &stem, &ext, &it.name)?;
+    if let Some(x) = &side {
+        fs::write(target.with_extension("xmp"), x).map_err(|e| format!("{}: .xmp ({e})", it.name))?;
+    }
+    if let Some(b) = backup {
+        let bf = folder_for(it, b)?;
+        let (_, bt) = put(src, src_len, &bf, &stem, &ext, &format!("{} (cópia de segurança)", it.name))?;
+        if let Some(x) = &side {
+            fs::write(bt.with_extension("xmp"), x).map_err(|e| format!("{} (cópia de segurança): .xmp ({e})", it.name))?;
         }
-    }
-    let is_jpeg = target.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg")).unwrap_or(false);
-    if !is_jpeg {
-        let rating = if it.rej { -1 } else { it.rating.clamp(0, 5) };
-        let lab = if it.pick && !label.trim().is_empty() { Some(label.trim()) } else { None };
-        fs::write(target.with_extension("xmp"), xmp(rating, lab)).map_err(err)?;
     }
     if mv && !skipped {
         fs::remove_file(src).map_err(|e| format!("{}: copiada mas não apagada do cartão ({e})", it.name))?;
@@ -174,15 +199,16 @@ fn import_one(it: &Item, dest: &Path, mv: bool, label: &str) -> Res<(bool, PathB
 }
 
 #[tauri::command]
-async fn import_photos(app: AppHandle, items: Vec<Item>, dest: String, mode: String, label: String) -> Res<ImportResult> {
+async fn import_photos(app: AppHandle, items: Vec<Item>, dest: String, backup: Option<String>, mode: String) -> Res<ImportResult> {
     tauri::async_runtime::spawn_blocking(move || {
         let dest = PathBuf::from(dest);
+        let backup = backup.filter(|b| !b.trim().is_empty()).map(PathBuf::from);
         let mv = mode == "move";
         let total = items.len();
         let mut r = ImportResult { copied: 0, skipped: 0, errors: vec![], folders: vec![] };
         for (i, it) in items.iter().enumerate() {
             let _ = app.emit("import-progress", Progress { done: i, total, name: it.name.clone() });
-            match import_one(it, &dest, mv, &label) {
+            match import_one(it, &dest, backup.as_deref(), mv) {
                 Ok((skipped, folder)) => {
                     if skipped { r.skipped += 1 } else { r.copied += 1 }
                     let f = folder.to_string_lossy().into_owned();

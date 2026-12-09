@@ -371,12 +371,81 @@ pub fn analyze_file(dir: &Path, path: &str, size: u64, modified: i64) -> Res<Ana
     Ok(out)
 }
 
-pub fn xmp(rating: i32, label: Option<&str>) -> String {
-    let label = label
-        .map(|l| format!("\n   xmp:Label=\"{}\"", l.replace('&', "&amp;").replace('"', "&quot;").replace('<', "&lt;")))
-        .unwrap_or_default();
+/// What goes into a sidecar: Lightroom Classic reads all of it on import.
+#[derive(Default, Clone, serde::Deserialize)]
+#[serde(default)]
+pub struct Meta2 {
+    pub rating: i32,
+    pub label: String,
+    pub title: String,
+    pub caption: String,
+    pub creator: String,
+    pub rights: String,
+    pub credit: String,
+    pub location: String,
+    pub city: String,
+    pub region: String,
+    pub country: String,
+    pub keywords: Vec<String>,
+}
+
+fn xe(s: &str) -> String {
+    s.chars()
+        .filter(|c| !c.is_control() || *c == '\n' || *c == '\t')
+        .collect::<String>()
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+pub fn xmp(m: &Meta2) -> String {
+    let mut attrs = format!("\n   xmp:Rating=\"{}\"", m.rating.clamp(-1, 5));
+    let mut add = |k: &str, v: &str| {
+        if !v.trim().is_empty() {
+            attrs.push_str(&format!("\n   {k}=\"{}\"", xe(v.trim())));
+        }
+    };
+    add("xmp:Label", &m.label);
+    add("photoshop:Credit", &m.credit);
+    add("photoshop:City", &m.city);
+    add("photoshop:State", &m.region);
+    add("photoshop:Country", &m.country);
+    add("Iptc4xmpCore:Location", &m.location);
+    let alt = |tag: &str, v: &str| {
+        if v.trim().is_empty() {
+            String::new()
+        } else {
+            format!("\n   <{tag}><rdf:Alt><rdf:li xml:lang=\"x-default\">{}</rdf:li></rdf:Alt></{tag}>", xe(v.trim()))
+        }
+    };
+    let mut body = String::new();
+    body += &alt("dc:title", &m.title);
+    body += &alt("dc:description", &m.caption);
+    body += &alt("dc:rights", &m.rights);
+    if !m.creator.trim().is_empty() {
+        body += &format!("\n   <dc:creator><rdf:Seq><rdf:li>{}</rdf:li></rdf:Seq></dc:creator>", xe(m.creator.trim()));
+    }
+    let kw: Vec<String> = m.keywords.iter().map(|k| k.trim()).filter(|k| !k.is_empty()).map(|k| format!("<rdf:li>{}</rdf:li>", xe(k))).collect();
+    if !kw.is_empty() {
+        body += &format!("\n   <dc:subject><rdf:Bag>{}</rdf:Bag></dc:subject>", kw.join(""));
+    }
+    if !m.rights.trim().is_empty() {
+        attrs.push_str("\n   xmpRights:Marked=\"True\"");
+    }
     format!(
-        "<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\" x:xmptk=\"Revela\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n   xmp:Rating=\"{rating}\"{label}/>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>\n"
+        "<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\" x:xmptk=\"Revela\">\n <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n  <rdf:Description rdf:about=\"\"\n   xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\"\n   xmlns:dc=\"http://purl.org/dc/elements/1.1/\"\n   xmlns:photoshop=\"http://ns.adobe.com/photoshop/1.0/\"\n   xmlns:xmpRights=\"http://ns.adobe.com/xap/1.0/rights/\"\n   xmlns:Iptc4xmpCore=\"http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/\"{attrs}>{body}\n  </rdf:Description>\n </rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>\n"
     )
 }
 
+/// One path segment from user text: no separators, reserved names or trailing dots.
+pub fn clean_seg(s: &str) -> String {
+    let t: String = s.chars().map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '-' } else { c }).collect();
+    let t = t.trim().trim_end_matches(['.', ' ']).to_string();
+    let up = t.to_ascii_uppercase();
+    let stem = up.split('.').next().unwrap_or("");
+    if t.is_empty() || t == "." || t == ".." || ["CON", "PRN", "AUX", "NUL"].contains(&stem) || ((stem.starts_with("COM") || stem.starts_with("LPT")) && stem.len() == 4) {
+        return String::new();
+    }
+    t.chars().take(150).collect()
+}

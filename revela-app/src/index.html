@@ -47,7 +47,24 @@ kbd{font:inherit;border:1px solid var(--line);border-radius:4px;padding:0 5px;co
 .prog{height:4px;background:var(--pan2);border-radius:2px;margin:0 0 12px;overflow:hidden}
 .prog i{display:block;height:100%;background:var(--acc);width:0}
 .cull{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:18px;align-items:start}
-.sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--tw,150px),1fr));gap:8px}
+.th .cbar{position:absolute;left:0;right:0;bottom:0;height:5px;z-index:1}
+.th .cap{position:absolute;top:5px;right:5px;background:#000c;color:#fff;font-size:11px;padding:0 5px;border-radius:4px}
+.cols{display:flex;gap:6px;margin:4px 0 8px}
+.cols button{width:30px;height:30px;border-radius:50%;border:2px solid transparent;padding:0}
+.cols button.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--bg) inset}
+.cols button.none{background:var(--pan2);color:var(--mut);font-size:15px}
+textarea{width:100%;min-height:64px;background:var(--pan2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;color:inherit;resize:vertical;user-select:text}
+.ing{display:grid;gap:12px}
+.ing .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ing label.f{display:grid;gap:4px;color:var(--mut);font-size:13px}
+.ing input[type=text]{width:100%}
+.ing.form{max-width:none;gap:12px}
+.ing details{border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.ing summary{cursor:pointer;font-weight:600}
+.pv{font:12.5px Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere;line-height:1.7}
+.vars{font-size:12.5px;color:var(--mut)}
+.vars code{font:12px Consolas,monospace;color:var(--ink);cursor:pointer;border:1px solid var(--line);border-radius:4px;padding:0 4px;margin:0 2px 0 0;display:inline-block}
 .th{position:relative;padding:0;border:2px solid transparent;border-radius:8px;background:var(--pan);overflow:hidden;aspect-ratio:3/2}
 .th img{width:100%;height:100%;object-fit:cover;display:block}
 .th[aria-current=true]{border-color:var(--ink)}
@@ -78,7 +95,10 @@ dt{color:var(--mut)}dd{margin:0;text-align:right;overflow-wrap:anywhere}
 .chk input{width:18px;height:18px;accent-color:var(--acc)}
 .toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--ink);color:#111;padding:12px 18px;border-radius:10px;font-weight:500;z-index:20;max-width:min(620px,92vw);box-shadow:0 8px 30px #0008}
 .modal{position:fixed;inset:0;background:#000e;z-index:8;display:grid;place-items:center;padding:16px;cursor:zoom-out}
-.modal img{max-width:100%;max-height:100%;object-fit:contain}
+.modal img{max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in}
+.modal.z{display:block;overflow:auto;padding:0}
+.modal.z img{max-width:none;max-height:none;cursor:zoom-out}
+.modal.z .note{position:fixed}
 .modal .note{position:absolute;bottom:12px;left:50%;transform:translateX(-50%)}
 .cmpv{position:fixed;inset:0;z-index:8;background:#0c0c0b;display:grid;grid-template-rows:auto minmax(0,1fr)}
 .cmph{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 16px;border-bottom:1px solid var(--line)}
@@ -91,7 +111,7 @@ dt{color:var(--mut)}dd{margin:0;text-align:right;overflow-wrap:anywhere}
 .pane img{width:100%;height:100%;object-fit:contain;display:block}
 .pf{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:10px;font-size:13.5px}
 .dlg{position:fixed;inset:0;z-index:15;background:#000b;display:grid;place-items:center;padding:16px}
-.dlg>div{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:24px;width:min(620px,100%);max-height:90vh;overflow:auto}
+.dlg>div{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:24px;width:min(760px,100%);max-height:90vh;overflow:auto}
 .dlg h2{margin:0 0 12px;font-size:26px}
 .dlg ul{padding-left:18px}
 .folders{display:grid;gap:6px;margin:12px 0}
@@ -157,7 +177,10 @@ td button{border:0;background:none;color:var(--mut);text-decoration:underline;pa
       <div class="tools">
         <label class="note">Agrupar <select id="gap"><option value="0">não</option><option value="3">rajadas (até 3 s)</option><option value="30">até 30 s</option><option value="300">até 5 min</option></select></label>
         <button class="btn" id="bcmp" disabled>Comparar</button>
-        <div class="seg" id="filt"><button data-f="all" aria-pressed="true">Todas</button><button data-f="picks" aria-pressed="false">Escolhidas</button><button data-f="unrated" aria-pressed="false">Sem nota</button></div>
+        <div class="seg" id="filt"><button data-f="all" aria-pressed="true">Todas</button><button data-f="picks" aria-pressed="false">Escolhidas</button><button data-f="unrated" aria-pressed="false">Sem nota</button><button data-f="rej" aria-pressed="false">Rejeitadas</button></div>
+        <select id="fmin" aria-label="Estrelas mínimas"><option value="0">Qualquer nota</option><option value="1">★ ou mais</option><option value="2">★★ ou mais</option><option value="3">★★★ ou mais</option><option value="4">★★★★ ou mais</option><option value="5">★★★★★</option></select>
+        <select id="fcol" aria-label="Cor"></select>
+        <label class="note" title="Tamanho das miniaturas (teclas + e −)">Tamanho <input type="range" id="tsize" min="100" max="360" step="10" style="width:90px;vertical-align:middle;accent-color:var(--acc)"></label>
       </div>
     </div>
     <div class="prog" id="prog" hidden><i></i></div>
@@ -203,12 +226,15 @@ td button{border:0;background:none;color:var(--mut);text-decoration:underline;pa
     <label class="chk"><input type="checkbox" id="s-only"> Importar só as fotos escolhidas</label>
     <label class="chk"><input type="checkbox" id="s-eject"> Ejetar o cartão quando a importação acabar sem erros</label>
     <label class="f">Etiqueta de cor das escolhidas no Lightroom Classic (tem de ser igual ao nome no teu Lightroom, ex.: Verde ou Green; vazio = sem etiqueta)<input type="text" id="s-label"></label>
+    <label class="f">Cópia de segurança: cada foto é copiada também para aqui, por exemplo um segundo disco (vazio = sem cópia)<div class="path"><code id="s-backup">sem cópia de segurança</code><button class="btn" id="s-bpick">Escolher…</button><button class="btn" id="s-bclear">Tirar</button></div></label>
+    <div><div class="note" style="margin-bottom:6px">Nomes das cores no teu Lightroom Classic</div><div class="seg" id="s-lang"><button data-l="pt">Português (Vermelho, Amarelo…)</button><button data-l="en">Inglês (Red, Yellow…)</button></div></div>
+    <div><button class="btn" id="s-tpl">Nomes, pastas e metadados IPTC…</button></div>
     <h2 style="font-size:24px;margin:18px 0 0">Escolher no iPhone</h2>
     <label class="f">Pasta de chegada: para onde as fotos chegam sozinhas (Image Transfer Utility 2 da Canon, iCloud Drive ou OneDrive)<div class="path"><code id="s-inbox">ainda não escolhida</code><button class="btn" id="s-inpick">Escolher…</button></div></label>
     <label class="chk"><input type="checkbox" id="s-remote"> Deixar o iPhone ligar-se ao Revela para escolher as fotos</label>
     <label class="chk"><input type="checkbox" id="s-awake"> Não deixar o PC adormecer enquanto houver pasta de chegada</label>
     <div class="panel" id="s-rinfo" hidden></div>
-    <p class="note">As estrelas ficam num ficheiro .xmp ao lado de cada RAW. As rejeitadas levam a marca de rejeitada do Lightroom. Os JPEG não levam .xmp, porque o Lightroom o ignora.</p>
+    <p class="note">Estrelas, cor, legenda e metadados IPTC ficam num ficheiro .xmp ao lado de cada RAW. As rejeitadas levam a marca de rejeitada do Lightroom. Os JPEG não levam .xmp, porque o Lightroom o ignora.</p>
   </div>
 </section>
 </main>
@@ -242,13 +268,18 @@ const WAIT='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.o
 const NOPREV='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"><rect width="300" height="200" fill="#262624"/><text x="150" y="105" fill="#a29f98" font-family="Segoe UI,sans-serif" font-size="16" text-anchor="middle">Sem pré-visualização</text></svg>');
 
 /* ---------- storage ---------- */
-let cfg={dest:'',move:false,onlyPicks:true,gap:3,autoEject:true,label:'Verde',inbox:'',remote:false,pin:'',keepAwake:true};
+let cfg={dest:'',move:false,onlyPicks:true,gap:3,autoEject:true,label:'Verde',inbox:'',remote:false,pin:'',keepAwake:true,
+  backup:'',lang:'pt',tsize:150,folderPat:'{aaaa}\\{dd}-{mm}-{aaaa}',namePat:'{original}',seq:1,
+  iptc:{title:'',caption:'',creator:'',rights:'© {aaaa} ',credit:'',location:'',city:'',region:'',country:'',keywords:''}};
+/* Lightroom's five colour labels; keys 6–9 as in Lightroom. */
+const COLS=[{pt:'Vermelho',en:'Red',c:'#e5484d'},{pt:'Amarelo',en:'Yellow',c:'#f5c518'},{pt:'Verde',en:'Green',c:'#30a46c'},{pt:'Azul',en:'Blue',c:'#3e8ef7'},{pt:'Roxo',en:'Purple',c:'#9d5bd2'}];
+const colName=i=>COLS[i]?.[cfg.lang==='en'?'en':'pt']||'';
 let lib={events:[],photos:[],next:1};
 const saveCfg=()=>invoke('save_json',{name:'settings',data:JSON.stringify(cfg)}).catch(e=>toast('Não foi possível guardar as definições: '+e));
 const saveLib=()=>invoke('save_json',{name:'library',data:JSON.stringify(lib)}).catch(e=>toast('Não foi possível guardar a biblioteca: '+e));
 
 /* ---------- session ---------- */
-const S={files:[],cur:0,filter:'all',name:'',cmp:[],cmpOpen:false,zoom:null,hist:[],token:0,card:null,cards:[],busy:false,loading:false,inbox:false,inboxCount:0};
+const S={fmin:0,fcol:'any',files:[],cur:0,filter:'all',name:'',cmp:[],cmpOpen:false,zoom:null,hist:[],token:0,card:null,cards:[],busy:false,loading:false,inbox:false,inboxCount:0};
 function camName(m){const mk=(m.make||'').split(' ')[0],mo=m.model||'';if(!mo)return mk;return mo.toLowerCase().startsWith(mk.toLowerCase())?mo:`${mk} ${mo}`.trim()}
 async function openFolder(dir,card){
   if(S.busy)return;
@@ -257,7 +288,7 @@ async function openFolder(dir,card){
   if(!list.length){toast('Não encontrei fotos (RAW ou JPEG) nessa pasta.');return}
   const tok=++S.token;
   S.files=list.map(l=>({...l,url:'',rating:0,pick:false,rej:false,date:new Date(l.modified),key:dkey(new Date(l.modified)),orient:1,pending:true}));
-  S.cur=0;S.cmp=[];S.hist=[];S.cmpOpen=false;S.filter='all';S.card=card||null;S.inbox=false;
+  S.cur=0;S.cmp=[];S.hist=[];S.cmpOpen=false;S.filter='all';S.fmin=0;S.fcol='any';$('#fmin').value='0';$('#fcol').value='any';S.card=card||null;S.inbox=false;
   S.name='';$('#evname').value='';$('#evname').placeholder='Nome do evento (ex.: Passeio no Gerês)';
   for(const x of $('#filt').children)x.setAttribute('aria-pressed',x.dataset.f==='all');
   location.hash='#importar';route();renderCull();
@@ -321,12 +352,88 @@ function inboxChanged(){clearTimeout(it);it=setTimeout(async()=>{
 const syncMark=f=>{if(S.inbox)invoke('inbox_mark',{path:f.path,rating:f.rating,pick:f.pick,rej:f.rej}).catch(()=>{})};
 let lt=0;function later(){if(lt)return;lt=setTimeout(()=>{lt=0;renderCull()},350)}
 
+/* ---------- names, folders and metadata: variables as in Photo Mechanic ---------- */
+const ext=n=>(n.match(/\.([^.\\]+)$/)||['',''])[1];
+const stem=n=>n.replace(/\.[^.\\]+$/,'');
+const evName=()=>S.name.trim()||($('#evname').placeholder.startsWith('Nome do evento')?'':$('#evname').placeholder)||'Sessão';
+const VARS=[['original','nome original'],['aaaa','ano'],['aa','ano curto'],['mm','mês'],['dd','dia'],['hh','hora'],['min','minuto'],['ss','segundo'],['data','dd-mm-aaaa'],['evento','nome do evento'],['seq','número 0001…'],['camara','câmara'],['objetiva','objetiva'],['iso','ISO'],['estrelas','estrelas'],['local','local'],['cidade','cidade'],['regiao','região'],['pais','país'],['autor','autor']];
+function vars(f,seq){
+  const k=f.key||'',t=cfg.iptc;
+  return{original:stem(f.name),aaaa:k.slice(0,4),aa:k.slice(2,4),mm:k.slice(5,7),dd:k.slice(8,10),hh:k.slice(11,13),min:k.slice(14,16),ss:k.slice(17,19),
+    data:`${k.slice(8,10)}-${k.slice(5,7)}-${k.slice(0,4)}`,evento:evName(),seq:String(seq??cfg.seq).padStart(4,'0'),camara:f.cam||'',objetiva:f.lens||'',
+    iso:f.iso?String(f.iso):'',estrelas:String(f.rating||0),local:t.location||'',cidade:t.city||'',regiao:t.region||'',pais:t.country||'',autor:t.creator||''};
+}
+const expand=(t,v)=>String(t||'').replace(/\{(\w+)\}/g,(m,k)=>k in v?v[k]:m);
+const cleanSeg=x=>{const t=x.replace(/[<>:"\/\\|?*\x00-\x1f]/g,'-').trim().replace(/[. ]+$/,'');return t==='.'||t==='..'?'':t.slice(0,150)};
+function planOne(f,seq){
+  const v=vars(f,seq);
+  const dir=expand(cfg.folderPat,v).split(/[\\/]/).map(cleanSeg).filter(Boolean).join(sep)||folderOf(f.key);
+  return{dir,file:cleanSeg(expand(cfg.namePat,v))||stem(f.name)};
+}
+const plan=list=>list.map((f,i)=>({f,seq:cfg.seq+i,...planOne(f,cfg.seq+i)}));
+function whereTo(f){const i=takeList().indexOf(f),p=planOne(f,cfg.seq+Math.max(0,i));return `${p.dir}${sep}${p.file}.${ext(f.name)}`}
+function metaOf(f,seq){
+  const v=vars(f,seq),t=cfg.iptc,x=s=>expand(s,v).trim();
+  return{rating:f.rej?-1:f.rating,label:f.color!=null?colName(f.color):(f.pick&&cfg.label?cfg.label:''),title:x(t.title),caption:x(f.caption||t.caption),
+    creator:x(t.creator),rights:x(t.rights),credit:x(t.credit),location:x(t.location),city:x(t.city),region:x(t.region),country:x(t.country),
+    keywords:x(t.keywords).split(/[,;]/).map(k=>k.trim()).filter(Boolean)};
+}
+const usesSeq=()=>/\{seq\}/.test(cfg.folderPat+cfg.namePat);
+
+/* The ingest dialog: where, how named, which metadata. */
+let lastPat=null,st=0;
+function openIngest(go){
+  const take=go?takeList():S.files.length?S.files:[{name:'IMG_0001.CR3',key:dkey(new Date()),cam:'Canon EOS R7',lens:'RF 100-500mm',iso:400,rating:3}];
+  if(go&&!take.length)return;
+  const I=cfg.iptc,fld=(k,l,v,ph='')=>`<label class="f">${l}<input type="text" data-k="${k}" value="${esc(v??'')}" placeholder="${esc(ph)}"></label>`;
+  $('#dlgc').innerHTML=`<h2>${go?`Importar ${pl(take.length,'foto','fotos')}`:'Nomes, pastas e metadados'}</h2>
+  <div class="form ing">
+    <div class="g2">
+      <label class="f">Destino<div class="path"><code>${esc(cfg.dest||'escolhe uma pasta')}</code><button class="btn" data-pick="dest">Escolher…</button></div></label>
+      <label class="f">Cópia de segurança (outro disco)<div class="path"><code>${esc(cfg.backup||'sem cópia')}</code><button class="btn" data-pick="backup">Escolher…</button>${cfg.backup?'<button class="btn" data-pick="nobackup">Tirar</button>':''}</div></label>
+    </div>
+    <div class="g2">${fld('folderPat','Pastas (\\ separa subpastas)',cfg.folderPat,'{aaaa}\\{dd}-{mm}-{aaaa}')}${fld('namePat','Nome dos ficheiros',cfg.namePat,'{original}')}</div>
+    <div class="g2">${fld('seq','Próximo número para {seq}',cfg.seq)}<div></div></div>
+    <div class="vars">Variáveis (clica para pôr no campo): ${VARS.map(([k,l])=>`<code data-var="${k}" title="${esc(l)}">{${k}}</code>`).join('')}</div>
+    <div class="pv" id="i-pv"></div>
+    <details ${I.creator?'':'open'}><summary>Metadados IPTC (vão para o .xmp de cada RAW; o Lightroom lê-os ao importar)</summary>
+      <div class="g2" style="margin-top:10px">${fld('iptc.creator','Autor',I.creator,'O teu nome')}${fld('iptc.rights','Copyright',I.rights,'© {aaaa} O teu nome')}
+      ${fld('iptc.credit','Crédito',I.credit)}${fld('iptc.title','Título',I.title,'{evento}')}
+      ${fld('iptc.location','Local',I.location,'Ex.: Serra do Gerês')}${fld('iptc.city','Cidade',I.city)}
+      ${fld('iptc.region','Região / distrito',I.region)}${fld('iptc.country','País',I.country,'Portugal')}</div>
+      ${fld('iptc.caption','Legenda (para as fotos que não têm legenda própria)',I.caption,'{evento}, {cidade}, {data}')}
+      ${fld('iptc.keywords','Palavras-chave (separadas por vírgulas)',I.keywords,'natureza, aves, {cidade}')}
+    </details>
+    <div class="acts">${go?`<button class="btn pri" data-ing="go">Importar ${pl(take.length,'foto','fotos')}${cfg.backup?' + cópia':''}</button><button class="btn" data-ing="x">Cancelar</button>`:'<button class="btn pri" data-ing="x">Feito</button>'}</div>
+  </div>`;
+  const pv=()=>{const P=plan(take.slice(0,3));$('#i-pv').innerHTML=`<div class="note">Exemplo:</div>`+P.map(p=>`${esc(p.f.name)} → ${esc((cfg.dest||'…')+sep+p.dir+sep+p.file+'.'+ext(p.f.name))}`).join('<br>')+(take.length>3?`<br><span class="note">e mais ${take.length-3}</span>`:'')};
+  pv();$('#dlg').hidden=false;
+  $('#dlg').oninput=e=>{
+    const k=e.target.dataset.k;if(!k)return;const v=e.target.value;
+    if(k==='seq')cfg.seq=Math.max(0,parseInt(v,10)||0);else if(k.startsWith('iptc.'))cfg.iptc[k.slice(5)]=v;else cfg[k]=v;
+    pv();clearTimeout(st);st=setTimeout(()=>{saveCfg();renderBar()},400);
+  };
+  $('#dlg').onfocusin=e=>{if(e.target.dataset.k)lastPat=e.target};
+  $('#dlg').onclick=async e=>{
+    const vb=e.target.closest('[data-var]');
+    if(vb){const t=lastPat||$('[data-k="namePat"]'),a=t.selectionStart??t.value.length;t.value=t.value.slice(0,a)+`{${vb.dataset.var}}`+t.value.slice(t.selectionEnd??a);t.focus();t.dispatchEvent(new Event('input',{bubbles:true}));return}
+    const pk=e.target.closest('[data-pick]');
+    if(pk){const w=pk.dataset.pick;if(w==='nobackup')cfg.backup='';else{const d=await invoke('pick_folder',{title:w==='dest'?'Onde queres guardar as fotos?':'Pasta da cópia de segurança'});if(!d)return;cfg[w]=d}
+      if(cfg.backup&&cfg.dest&&cfg.backup.toLowerCase()===cfg.dest.toLowerCase()){cfg.backup='';toast('A cópia de segurança tem de ficar noutra pasta, de preferência noutro disco.')}
+      saveCfg();renderSettings();renderBar();openIngest(go);return}
+    const b=e.target.closest('[data-ing]');if(!b)return;
+    if(b.dataset.ing==='go'){if(!cfg.dest){const d=await invoke('pick_folder',{title:'Onde queres guardar as fotos?'});if(!d)return;cfg.dest=d;renderSettings()}$('#dlg').hidden=true;saveCfg();doImport()}
+    else{$('#dlg').hidden=true;saveCfg();renderCull()}
+  };
+}
+
 /* ---------- culling view ---------- */
-const keep=f=>S.filter==='picks'?f.pick:S.filter==='unrated'?!f.rating&&!f.pick&&!f.rej:true;
+const keep=f=>(S.filter==='picks'?f.pick:S.filter==='unrated'?!f.rating&&!f.pick&&!f.rej:S.filter==='rej'?f.rej:true)
+  &&(!S.fmin||f.rating>=S.fmin)&&(S.fcol==='any'||(S.fcol==='none'?f.color==null:f.color===+S.fcol));
 function groups(){const g=[];let cur=null;S.files.forEach((f,i)=>{if(!cur||!cfg.gap||S.loading||Math.abs(f.date-S.files[i-1].date)>cfg.gap*1000){cur={items:[]};g.push(cur)}cur.items.push(i)});return g}
 function thumb(i){
   const f=S.files[i],c=S.cmp.indexOf(i);
-  return `<button class="th${f.rej?' rej':''}${c>=0?' cmp':''}" data-i="${i}" aria-current="${i===S.cur}" title="${esc(f.name)}"><img src="${esc(f.url||WAIT)}" alt="" loading="lazy" decoding="async">${f.pending?'<span class="wait">a ler…</span>':''}${f.blur?'<span class="warn">Tremida?</span>':''}${c>=0?`<span class="cn">${c+1}</span>`:''}<span class="meta"><span>${'★'.repeat(f.rating)}</span>${f.pick?'<span class="flag"></span>':''}</span></button>`;
+  return `<button class="th${f.rej?' rej':''}${c>=0?' cmp':''}" data-i="${i}" aria-current="${i===S.cur}" title="${esc(f.name)}"><img src="${esc(f.url||WAIT)}" alt="" loading="lazy" decoding="async">${f.pending?'<span class="wait">a ler…</span>':''}${f.blur?'<span class="warn">Tremida?</span>':''}${c>=0?`<span class="cn">${c+1}</span>`:f.caption?'<span class="cap" title="Tem legenda">L</span>':''}${f.color!=null?`<i class="cbar" style="background:${COLS[f.color].c}"></i>`:''}<span class="meta"><span>${'★'.repeat(f.rating)}</span>${f.pick?'<span class="flag"></span>':''}</span></button>`;
 }
 function renderSheet(){
   let html='',k=0,any=false;
@@ -348,20 +455,23 @@ function renderLoupe(){
   if(!f){$('#loupe').innerHTML='';return}
   $('#loupe').innerHTML=`<img class="big" id="big" src="${esc(f.url||WAIT)}" alt="${esc(f.name)}">
   <div class="stars" role="group" aria-label="Classificação">${[1,2,3,4,5].map(n=>`<button data-r="${n}" class="${n<=f.rating?'on':''}" aria-label="${n} estrelas">★</button>`).join('')}</div>
-  <div class="acts"><button class="btn${f.pick?' on':''}" id="bpick">${f.pick?'Escolhida':'Escolher'} <kbd>P</kbd></button><button class="btn${f.rej?' on':''}" id="brej">Rejeitar <kbd>X</kbd></button><button class="btn${S.cmp.includes(S.cur)?' on':''}" id="badd">Comparar <kbd>C</kbd></button></div>
-  <dl><dt>Ficheiro</dt><dd>${esc(f.name)}</dd><dt>Nitidez</dt><dd>${f.score==null?(S.loading?'a analisar…':'–'):`${f.score}/100${f.blur?' <span class="wt">possivelmente tremida</span>':''}`}</dd><dt>Câmara</dt><dd>${esc(f.cam||'–')}</dd><dt>Objetiva</dt><dd>${esc(f.lens||'–')}</dd><dt>ISO</dt><dd>${esc(f.iso||'–')}</dd><dt>Abertura</dt><dd>${f.f?'f/'+esc(+(+f.f).toFixed(1)):'–'}</dd><dt>Velocidade</dt><dd>${esc(ss(f.ss))}</dd><dt>Distância focal</dt><dd>${f.fl?esc(f.fl)+' mm':'–'}</dd><dt>Data</dt><dd>${esc(dstr(f.date))}, ${hm(f.date)}</dd><dt>Vai para</dt><dd>${esc(folderOf(f.key))}</dd>${f.err?`<dt>Erro</dt><dd class="wt">${esc(f.err)}</dd>`:''}</dl>
-  <div class="keys"><kbd>←</kbd><kbd>→</kbd> navegar · <kbd>1</kbd>–<kbd>5</kbd> estrelas · <kbd>0</kbd> limpar · <kbd>P</kbd> escolher · <kbd>X</kbd> rejeitar · <kbd>C</kbd> comparar · <kbd>Shift</kbd>+clique comparar · <kbd>Espaço</kbd> tamanho real · <kbd>Ctrl</kbd>+<kbd>Z</kbd> desfazer</div>`;
+  <div class="cols" role="group" aria-label="Cor">${COLS.map((c,i)=>`<button data-col="${i}" class="${f.color===i?'on':''}" style="background:${c.c}" title="${esc(colName(i))}${i<4?' ('+(i+6)+')':''}" aria-label="${esc(colName(i))}"></button>`).join('')}<button data-col="-1" class="none" title="Sem cor" aria-label="Sem cor">×</button></div>
+  <div class="acts"><button class="btn${f.pick?' on':''}" id="bpick">${f.pick?'Escolhida':'Escolher'} <kbd>T</kbd></button><button class="btn${f.rej?' on':''}" id="brej">Rejeitar <kbd>X</kbd></button><button class="btn${S.cmp.includes(S.cur)?' on':''}" id="badd">Comparar <kbd>C</kbd></button></div>
+  <label class="note" style="display:block;margin-top:12px">Legenda <textarea id="cap" placeholder="${esc(expand(cfg.iptc.caption,vars(f))||'Escreve a legenda desta foto')}">${esc(f.caption||'')}</textarea></label>
+  <div class="acts"><button class="btn" id="capall" ${f.caption&&S.files.some(g=>g.pick&&g!==f)?'':'disabled'}>Pôr esta legenda nas escolhidas</button></div>
+  <dl><dt>Ficheiro</dt><dd>${esc(f.name)}</dd><dt>Nitidez</dt><dd>${f.score==null?(S.loading?'a analisar…':'–'):`${f.score}/100${f.blur?' <span class="wt">possivelmente tremida</span>':''}`}</dd><dt>Câmara</dt><dd>${esc(f.cam||'–')}</dd><dt>Objetiva</dt><dd>${esc(f.lens||'–')}</dd><dt>ISO</dt><dd>${esc(f.iso||'–')}</dd><dt>Abertura</dt><dd>${f.f?'f/'+esc(+(+f.f).toFixed(1)):'–'}</dd><dt>Velocidade</dt><dd>${esc(ss(f.ss))}</dd><dt>Distância focal</dt><dd>${f.fl?esc(f.fl)+' mm':'–'}</dd><dt>Data</dt><dd>${esc(dstr(f.date))}, ${hm(f.date)}</dd><dt>Vai para</dt><dd>${esc(whereTo(f))}</dd>${f.err?`<dt>Erro</dt><dd class="wt">${esc(f.err)}</dd>`:''}</dl>
+  <div class="keys"><kbd>←</kbd><kbd>→</kbd> navegar · <kbd>1</kbd>–<kbd>5</kbd> estrelas · <kbd>0</kbd> limpar · <kbd>6</kbd>–<kbd>9</kbd> cor · <kbd>T</kbd> ou <kbd>P</kbd> escolher · <kbd>X</kbd> rejeitar · <kbd>C</kbd> comparar · <kbd>Shift</kbd>+clique comparar · <kbd>Espaço</kbd> ecrã inteiro · <kbd>Z</kbd> 100% · <kbd>+</kbd><kbd>−</kbd> miniaturas · <kbd>Ctrl</kbd>+<kbd>Z</kbd> desfazer</div>`;
 }
 function takeList(){return S.files.filter(f=>cfg.onlyPicks?f.pick:!f.rej)}
 function renderBar(){
   const on=!!S.files.length&&(location.hash==='#importar'||!location.hash);$('#bar').hidden=!on;if(!on)return;
   const picks=S.files.filter(f=>f.pick).length,n=takeList().length;
-  const days=[...new Set(takeList().map(f=>folderOf(f.key)))];
-  $('#bar').innerHTML=`<div><div class="note">Destino</div><code>${cfg.dest?esc(cfg.dest+sep+(days[0]||folderOf(S.files[0].key))+sep)+(days.length>1?` <span class="note">+ ${days.length-1} pasta${days.length>2?'s':''}</span>`:''):'<span class="note">escolhe a pasta ao importar</span>'}</code></div>
+  const days=[...new Set(plan(takeList()).map(x=>x.dir))];
+  $('#bar').innerHTML=`<div><div class="note">Destino</div><code>${cfg.dest?esc(cfg.dest+sep+(days[0]||planOne(S.files[0],cfg.seq).dir)+sep)+(days.length>1?` <span class="note">+ ${days.length-1} pasta${days.length>2?'s':''}</span>`:''):'<span class="note">escolhe a pasta ao importar</span>'}</code></div>
   <div class="seg" id="mode"><button data-m="0" aria-pressed="${!cfg.move}">Copiar</button><button data-m="1" aria-pressed="${cfg.move}">Mover</button></div>
   <label class="chk"><input type="checkbox" id="only" ${cfg.onlyPicks?'checked':''}> Só as escolhidas (${picks})</label>
   <label class="chk"><input type="checkbox" id="ej" ${cfg.autoEject?'checked':''} ${S.card?'':'disabled'}> Ejetar no fim</label>
-  <span class="sp"></span><button class="btn pri" id="go" ${n&&!S.loading&&!S.busy?'':'disabled'}>${S.busy?'A importar…':S.loading?'A ler as fotos…':`Importar ${nf(n)} ${n===1?'foto':'fotos'}`}</button>`;
+  <span class="sp"></span>${cfg.backup?'<span class="note">+ cópia de segurança</span>':''}<button class="btn pri" id="go" ${n&&!S.loading&&!S.busy?'':'disabled'}>${S.busy?'A importar…':S.loading?'A ler as fotos…':`Importar ${nf(n)} ${n===1?'foto':'fotos'}`}</button>`;
 }
 function renderCmp(){
   $('#cmpv').hidden=!S.cmpOpen;if(!S.cmpOpen)return;
@@ -384,9 +494,9 @@ async function full(f){
   f.fullLoading=false;return f.full;
 }
 function setCur(i){S.cur=Math.max(0,Math.min(S.files.length-1,i));renderSheet();renderLoupe();document.querySelector(`.th[data-i="${S.cur}"]`)?.scrollIntoView({block:'nearest'})}
-function editAt(i,fn){const f=S.files[i];if(!f)return;S.hist.push({i,rating:f.rating,pick:f.pick,rej:f.rej});if(S.hist.length>500)S.hist.shift();fn(f);syncMark(f);renderCull()}
+function editAt(i,fn){const f=S.files[i];if(!f)return;S.hist.push({i,rating:f.rating,pick:f.pick,rej:f.rej,color:f.color});if(S.hist.length>500)S.hist.shift();fn(f);syncMark(f);renderCull()}
 const edit=fn=>editAt(S.cur,fn);
-function undo(){const h=S.hist.pop();if(!h)return toast('Nada para desfazer.');Object.assign(S.files[h.i],{rating:h.rating,pick:h.pick,rej:h.rej});syncMark(S.files[h.i]);S.cur=h.i;renderCull()}
+function undo(){const h=S.hist.pop();if(!h)return toast('Nada para desfazer.');Object.assign(S.files[h.i],{rating:h.rating,pick:h.pick,rej:h.rej,color:h.color});syncMark(S.files[h.i]);S.cur=h.i;renderCull()}
 function toggleCmp(i){const c=S.cmp.indexOf(i);if(c>=0)S.cmp.splice(c,1);else{if(S.cmp.length>=4)return toast('Podes comparar até 4 fotos de cada vez.');S.cmp.push(i)}renderCull()}
 function openCmp(list){
   if(list)S.cmp=list.slice(0,4);if(S.cmp.length<2)return;
@@ -418,8 +528,17 @@ $('#loupe').addEventListener('click',e=>{
   if(e.target.closest('#bpick'))edit(f=>{f.pick=!f.pick;if(f.pick)f.rej=false});
   if(e.target.closest('#brej'))edit(f=>{f.rej=!f.rej;if(f.rej){f.pick=false;f.rating=0}});
   if(e.target.closest('#badd'))toggleCmp(S.cur);
+  const c=e.target.closest('[data-col]');if(c)edit(f=>{const n=+c.dataset.col;f.color=n<0||f.color===n?null:n});
+  if(e.target.closest('#capall')){const f=S.files[S.cur],t=S.files.filter(g=>g.pick&&g!==f);t.forEach(g=>g.caption=f.caption);toast(`Legenda posta em ${pl(t.length,'foto escolhida','fotos escolhidas')}.`);renderSheet()}
   if(e.target.id==='big')openModal();
 });
+$('#loupe').addEventListener('input',e=>{if(e.target.id==='cap'){const f=S.files[S.cur];f.caption=e.target.value;$('#capall').disabled=!(f.caption&&S.files.some(g=>g.pick&&g!==f))}});
+$('#loupe').addEventListener('change',e=>{if(e.target.id==='cap')renderSheet()});
+$('#fmin').addEventListener('change',e=>{S.fmin=+e.target.value;renderSheet()});
+$('#fcol').addEventListener('change',e=>{S.fcol=e.target.value;renderSheet()});
+$('#tsize').addEventListener('input',e=>setSize(+e.target.value));
+function setSize(v){cfg.tsize=Math.max(100,Math.min(360,v));$('#sheet').style.setProperty('--tw',cfg.tsize+'px');$('#tsize').value=cfg.tsize;clearTimeout(setSize.t);setSize.t=setTimeout(saveCfg,500)}
+function fillCols(){const v=S.fcol;$('#fcol').innerHTML='<option value="any">Qualquer cor</option><option value="none">Sem cor</option>'+COLS.map((c,i)=>`<option value="${i}">${esc(colName(i))}</option>`).join('');$('#fcol').value=v}
 $('#gap').addEventListener('change',e=>{cfg.gap=+e.target.value;saveCfg();renderSheet()});
 $('#bcmp').addEventListener('click',()=>openCmp());
 $('#cmpx').addEventListener('click',closeCmp);
@@ -432,9 +551,20 @@ $('#panes').addEventListener('click',e=>{
 });
 $('#filt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.filter=b.dataset.f;for(const x of $('#filt').children)x.setAttribute('aria-pressed',x===b);renderSheet()});
 $('#evname').addEventListener('input',e=>S.name=e.target.value);
-$('#bar').addEventListener('click',e=>{const m=e.target.closest('[data-m]');if(m){cfg.move=m.dataset.m==='1';saveCfg();renderBar()}if(e.target.id==='go')doImport()});
+$('#bar').addEventListener('click',e=>{const m=e.target.closest('[data-m]');if(m){cfg.move=m.dataset.m==='1';saveCfg();renderBar()}if(e.target.id==='go')openIngest(true)});
 $('#bar').addEventListener('change',e=>{if(e.target.id==='only'){cfg.onlyPicks=e.target.checked;saveCfg();renderBar()}if(e.target.id==='ej'){cfg.autoEject=e.target.checked;saveCfg()}});
-$('#modal').addEventListener('click',()=>$('#modal').hidden=true);
+function closeModal(){$('#modal').hidden=true;$('#modal').classList.remove('z')}
+function zoom100(fx=.5,fy=.5){
+  const m=$('#modal'),im=$('#mimg');if(m.hidden)return;
+  if(m.classList.toggle('z')){const go=()=>{m.scrollLeft=fx*im.naturalWidth-m.clientWidth/2;m.scrollTop=fy*im.naturalHeight-m.clientHeight/2};im.complete?go():im.onload=go}
+}
+$('#modal').addEventListener('click',e=>{
+  const im=$('#mimg');if(e.target!==im){closeModal();return}
+  if($('#modal').classList.contains('z')){$('#modal').classList.remove('z');return}
+  const r=im.getBoundingClientRect(),ir=im.naturalWidth/im.naturalHeight,br=r.width/r.height;
+  const w=ir>br?r.width:r.height*ir,h=ir>br?r.width/ir:r.height,x0=r.left+(r.width-w)/2,y0=r.top+(r.height-h)/2;
+  zoom100(Math.min(1,Math.max(0,(e.clientX-x0)/w)),Math.min(1,Math.max(0,(e.clientY-y0)/h)));
+});
 document.addEventListener('keydown',e=>{
   if(!$('#dlg').hidden){if(e.key==='Escape')$('#dlg').hidden=true;return}
   if(location.hash&&location.hash!=='#importar')return;
@@ -443,15 +573,19 @@ document.addEventListener('keydown',e=>{
   if(e.ctrlKey&&k==='z'){e.preventDefault();undo();return}
   if(e.ctrlKey||e.altKey||e.metaKey)return;
   if(S.cmpOpen){if(k==='escape')closeCmp();else if(/^[1-4]$/.test(k))keepOnly(+k-1);return}
-  if(!$('#modal').hidden&&(k==='arrowright'||k==='arrowleft')){setCur(S.cur+(k==='arrowright'?1:-1));openModal();e.preventDefault();return}
+  if(!$('#modal').hidden&&(k==='arrowright'||k==='arrowleft')){setCur(S.cur+(k==='arrowright'?1:-1));$('#modal').classList.remove('z');openModal();e.preventDefault();return}
   if(k==='arrowright'||k==='arrowdown'){setCur(S.cur+1);e.preventDefault()}
   else if(k==='arrowleft'||k==='arrowup'){setCur(S.cur-1);e.preventDefault()}
   else if(/^[0-5]$/.test(k))edit(f=>{f.rating=+k;if(+k)f.rej=false});
-  else if(k==='p')edit(f=>{f.pick=!f.pick;if(f.pick)f.rej=false});
+  else if(/^[6-9]$/.test(k))edit(f=>{const n=+k-6;f.color=f.color===n?null:n});
+  else if(k==='z'){if($('#modal').hidden)openModal().then(()=>zoom100());else zoom100()}
+  else if(k==='+'||k==='=')setSize(cfg.tsize+20);
+  else if(k==='-')setSize(cfg.tsize-20);
+  else if(k==='p'||k==='t')edit(f=>{f.pick=!f.pick;if(f.pick)f.rej=false});
   else if(k==='x')edit(f=>{f.rej=!f.rej;if(f.rej){f.pick=false;f.rating=0}});
   else if(k==='c')toggleCmp(S.cur);
-  else if(k===' '){e.preventDefault();$('#modal').hidden?openModal():$('#modal').hidden=true}
-  else if(k==='escape')$('#modal').hidden=true;
+  else if(k===' '){e.preventDefault();$('#modal').hidden?openModal():closeModal()}
+  else if(k==='escape')closeModal();
 });
 let tt;function toast(t){$('#toast').textContent=t;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,6000)}
 
@@ -463,10 +597,12 @@ async function doImport(remote=false){
   S.busy=true;renderBar();
   const un=await listen('import-progress',ev=>{const p=ev.payload,b=$('#go');if(b)b.textContent=`A importar ${p.done} de ${p.total}…`});
   let r;
-  try{r=await invoke('import_photos',{items:take.map(f=>({path:f.path,name:f.name,date:f.key,rating:f.rating,pick:f.pick,rej:f.rej})),dest:cfg.dest,mode:cfg.move?'move':'copy',label:cfg.label||''})}
+  const P=plan(take);
+  try{r=await invoke('import_photos',{items:P.map(p=>({path:p.f.path,name:p.f.name,date:p.f.key,dir:p.dir,file:p.file,meta:metaOf(p.f,p.seq)})),dest:cfg.dest,backup:cfg.backup||null,mode:cfg.move?'move':'copy'})}
   catch(e){un();S.busy=false;renderBar();toast('A importação falhou: '+e);if(S.inbox)invoke('inbox_import_finished',{summary:{ok:false,text:'falhou: '+e}});return true}
   un();S.busy=false;
-  const failed=new Set(r.errors.map(x=>x.split(':')[0]));
+  const failed=new Set(r.errors.map(x=>x.split(':')[0].replace(/ \(cópia de segurança\)$/,'')));
+  if(usesSeq()){cfg.seq+=take.length;saveCfg()}
   const ok=take.filter(f=>!failed.has(f.name));
   let evId=null;
   if(ok.length){
@@ -485,7 +621,7 @@ async function doImport(remote=false){
   if(cfg.autoEject&&S.card&&!r.errors.length){try{await invoke('eject',{root:S.card.root});ej='Cartão ejetado: já o podes tirar.'}catch(e){ej='Não ejetei o cartão: '+e}}
   const verb=cfg.move?'movidas':'copiadas';
   $('#dlgc').innerHTML=`<h2>${r.errors.length?'Importação com problemas':'Importação concluída'}</h2>
-  <ul><li>${pl(r.copied,'foto '+verb.slice(0,-1),'fotos '+verb)}, cada RAW com o seu .xmp</li>${r.skipped?`<li>${pl(r.skipped,'já estava','já estavam')} no destino e não foram copiadas outra vez (o .xmp foi atualizado)</li>`:''}${r.errors.map(x=>`<li class="wt">${esc(x)}</li>`).join('')}${ej?`<li>${esc(ej)}</li>`:''}</ul>
+  <ul><li>${pl(r.copied,'foto '+verb.slice(0,-1),'fotos '+verb)}, cada RAW com o seu .xmp (estrelas, cor e IPTC)</li>${cfg.backup?`<li>Cópia de segurança em ${esc(cfg.backup)}</li>`:''}${r.skipped?`<li>${pl(r.skipped,'já estava','já estavam')} no destino e não foram copiadas outra vez (o .xmp foi atualizado)</li>`:''}${r.errors.map(x=>`<li class="wt">${esc(x)}</li>`).join('')}${ej?`<li>${esc(ej)}</li>`:''}</ul>
   <div class="folders">${r.folders.map((p,i)=>`<div><span>${esc(p)}</span><button class="btn" data-ex="${i}">Abrir</button></div>`).join('')}</div>
   <p class="note">No Lightroom Classic: Importar › Adicionar (sem mover) a partir destas pastas. As estrelas já lá estão.</p>
   <div class="acts"><button class="btn pri" data-done="stats">Ver estatísticas</button><button class="btn" data-done="close">Fechar</button><button class="btn" data-done="clear">Fechar e limpar a sessão</button></div>`;
@@ -581,12 +717,18 @@ function renderSettings(){
   $('#s-dest').textContent=cfg.dest||'ainda não escolhida';
   for(const b of $('#s-mode').children)b.setAttribute('aria-pressed',(b.dataset.m==='move')===cfg.move);
   $('#s-inbox').textContent=cfg.inbox||'ainda não escolhida';$('#s-remote').checked=cfg.remote;$('#s-awake').checked=cfg.keepAwake;
+  $('#s-backup').textContent=cfg.backup||'sem cópia de segurança';
+  for(const b of $('#s-lang').children)b.setAttribute('aria-pressed',b.dataset.l===cfg.lang);
   $('#s-only').checked=cfg.onlyPicks;$('#s-eject').checked=cfg.autoEject;$('#s-label').value=cfg.label;$('#gap').value=String(cfg.gap);
 }
 $('#s-pick').addEventListener('click',async()=>{const d=await invoke('pick_folder',{title:'Pasta onde guardar as fotos'});if(d){cfg.dest=d;saveCfg();renderSettings()}});
 $('#s-mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cfg.move=b.dataset.m==='move';saveCfg();renderSettings()});
 $('#s-only').addEventListener('change',e=>{cfg.onlyPicks=e.target.checked;saveCfg()});
 $('#s-eject').addEventListener('change',e=>{cfg.autoEject=e.target.checked;saveCfg()});
+$('#s-bpick').addEventListener('click',async()=>{const d=await invoke('pick_folder',{title:'Pasta da cópia de segurança'});if(!d)return;if(cfg.dest&&d.toLowerCase()===cfg.dest.toLowerCase())return toast('A cópia de segurança tem de ficar noutra pasta, de preferência noutro disco.');cfg.backup=d;saveCfg();renderSettings()});
+$('#s-bclear').addEventListener('click',()=>{cfg.backup='';saveCfg();renderSettings()});
+$('#s-lang').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cfg.lang=b.dataset.l;saveCfg();renderSettings();fillCols();renderCull()});
+$('#s-tpl').addEventListener('click',()=>openIngest(false));
 $('#s-label').addEventListener('change',e=>{cfg.label=e.target.value.trim();saveCfg()});
 async function pushInbox(){
   if(cfg.remote&&!cfg.pin)cfg.pin=await invoke('new_pin');
@@ -624,7 +766,8 @@ window.addEventListener('hashchange',route);
 (async()=>{
   try{const c=await invoke('load_json',{name:'settings'});if(c)cfg={...cfg,...JSON.parse(c)}}catch(e){}
   try{const l=await invoke('load_json',{name:'library'});if(l)lib={...lib,...JSON.parse(l)}}catch(e){}
-  renderSettings();
+  cfg.iptc={title:'',caption:'',creator:'',rights:'© {aaaa} ',credit:'',location:'',city:'',region:'',country:'',keywords:'',...(cfg.iptc||{})};
+  renderSettings();fillCols();$('#sheet').style.setProperty('--tw',cfg.tsize+'px');$('#tsize').value=cfg.tsize;
   S.cards=await invoke('cards').catch(()=>[]);
   await listen('cards',ev=>{
     const before=S.cards.map(c=>c.root);S.cards=ev.payload;
