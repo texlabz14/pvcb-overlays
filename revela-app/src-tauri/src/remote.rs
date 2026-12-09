@@ -301,7 +301,7 @@ impl Hub {
     fn handle(&self, mut req: Request) {
         let ip = req.remote_addr().map(|a| a.ip());
         if !ip.map(allowed_ip).unwrap_or(false) {
-            let _ = req.respond(Response::from_string("Revela: acesso só pela rede de casa ou pelo Tailscale.").with_status_code(403));
+            let _ = req.respond(Response::from_string("teexj.raw: acesso só pela rede de casa ou pelo Tailscale.").with_status_code(403));
             return;
         }
         let url = req.url().to_string();
@@ -312,7 +312,7 @@ impl Hub {
             ("GET", "/") => html(PAGE),
             ("GET", "/icon.png") => bytes(ICON.to_vec(), "image/png", true),
             ("GET", "/manifest.json") => text(
-                r##"{"name":"Revela","short_name":"Revela","display":"standalone","background_color":"#121211","theme_color":"#121211","start_url":"/","icons":[{"src":"/icon.png","sizes":"256x256","type":"image/png"}]}"##,
+                r##"{"name":"teexj.raw","short_name":"teexj.raw","display":"standalone","background_color":"#121211","theme_color":"#121211","start_url":"/","icons":[{"src":"/icon.png","sizes":"256x256","type":"image/png"}]}"##,
                 "application/manifest+json",
             ),
             ("POST", "/api/login") => self.login(&mut req),

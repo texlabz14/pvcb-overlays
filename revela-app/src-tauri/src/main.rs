@@ -476,5 +476,5 @@ fn main() {
             remote_info
         ])
         .run(tauri::generate_context!())
-        .expect("erro ao iniciar o Revela");
+        .expect("erro ao iniciar o teexj.raw");
 }

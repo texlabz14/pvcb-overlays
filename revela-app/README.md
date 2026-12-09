@@ -1,18 +1,18 @@
-# Revela
+# teexj.raw (antes Revela)
 
 App pessoal para Windows: importar fotos do cartão, escolher as melhores e ver estatísticas.
 Pensada para Canon (CR3/CR2) e Lightroom Classic.
 
 ## Instalar
 
-1. No GitHub, abre **Releases** › **Revela (última versão)** e descarrega o `Revela_..._x64-setup.exe`.
-   (Também está em **Actions** › última execução › *Revela-instalador-Windows*.)
+1. No GitHub, abre **Releases** › **teexj.raw (última versão)** e descarrega o `teexj.raw_..._x64-setup.exe`.
+   (Também está em **Actions** › última execução › *teexj.raw-instalador-Windows*.)
 2. Abre o instalador. Como a app não está assinada, o Windows mostra “O Windows protegeu o PC”:
    carrega em **Mais informações** › **Executar mesmo assim**. Só acontece na instalação.
 
 ## Como se usa
 
-1. Insere o cartão: o Revela deteta-o (procura a pasta `DCIM`) e mostra **Abrir cartão**.
+1. Insere o cartão: o teexj.raw deteta-o (procura a pasta `DCIM`) e mostra **Abrir cartão**.
    Também podes abrir qualquer pasta com **Abrir pasta…**.
 2. Escolhe as fotos:
    - `1`–`5` estrelas, `0` limpar, `P` escolher, `X` rejeitar, `←` `→` navegar
@@ -36,18 +36,18 @@ Pensada para Canon (CR3/CR2) e Lightroom Classic.
 
 ## Escolher no iPhone, fora de casa
 
-O PC fica em casa ligado, com o Revela aberto. As fotos chegam sozinhas a uma **pasta de chegada**
+O PC fica em casa ligado, com o teexj.raw aberto. As fotos chegam sozinhas a uma **pasta de chegada**
 e escolhes no iPhone, onde estiveres.
 
 1. **As fotos chegam ao PC** (escolhe uma forma e aponta-a para a mesma pasta):
    - Canon R7 › Wi-Fi › image.canon (pelo hotspot do iPhone) e, no PC, o *Image Transfer Utility 2*
      da Canon a descarregar para a pasta de chegada; ou
-   - no iPhone (Camera Connect ou leitor de cartões) guardas na pasta “Revela” do iCloud Drive ou
+   - no iPhone (Camera Connect ou leitor de cartões) guardas na pasta “teexj.raw” do iCloud Drive ou
      do OneDrive, que o PC sincroniza.
-2. No Revela do PC, em **Definições › Escolher no iPhone**: escolhe a pasta de chegada, liga
+2. No teexj.raw do PC, em **Definições › Escolher no iPhone**: escolhe a pasta de chegada, liga
    “Deixar o iPhone ligar-se” e (aconselhado) “Não deixar o PC adormecer”. Aparece um PIN e os endereços.
 3. Instala o **Tailscale** (grátis) no PC e no iPhone, com a mesma conta. Sem ele, só funciona na rede de casa.
-4. No iPhone, abre no Safari `http://NOMEDOPC:8737` (ou o endereço 100.x que o Revela mostra), põe o PIN
+4. No iPhone, abre no Safari `http://NOMEDOPC:8737` (ou o endereço 100.x que o teexj.raw mostra), põe o PIN
    e faz Partilhar › Adicionar ao ecrã principal.
 5. Escolhe: toca numa foto, desliza para a seguinte, toca para ampliar; estrelas, Escolher, Rejeitar;
    **Comparar** num momento e **Só esta**. Tudo fica gravado no PC na hora.
@@ -62,7 +62,7 @@ As pré-visualizações ficam em `%LOCALAPPDATA%\pt.pessoal.revela\` e podem ser
 
 ### Mandar fotos do terreno para o PC
 
-A R7 não tem FTP. Em vez disso: a câmara passa as fotos para o iPhone (Camera Connect, envio automático) e, na página do Revela no iPhone, o botão **Enviar** manda-as para a pasta de chegada do PC, pelo Tailscale. O envio vai aos pedaços de 4 MB: se a rede cair, continua onde parou. Se o Safari fechar a página, escolhe as mesmas fotos outra vez e ele só manda o que falta. Mantém o ecrã ligado enquanto envia.
+A R7 não tem FTP. Em vez disso: a câmara passa as fotos para o iPhone (Camera Connect, envio automático) e, na página do teexj.raw no iPhone, o botão **Enviar** manda-as para a pasta de chegada do PC, pelo Tailscale. O envio vai aos pedaços de 4 MB: se a rede cair, continua onde parou. Se o Safari fechar a página, escolhe as mesmas fotos outra vez e ele só manda o que falta. Mantém o ecrã ligado enquanto envia.
 
 ### No iPhone também há
 

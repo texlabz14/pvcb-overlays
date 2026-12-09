@@ -1,4 +1,4 @@
-name: Revela para Windows
+name: teexj.raw para Windows
 
 on:
   push:
@@ -30,7 +30,7 @@ jobs:
       - name: Guardar o instalador
         uses: actions/upload-artifact@v4
         with:
-          name: Revela-instalador-Windows
+          name: teexj.raw-instalador-Windows
           path: revela-app/src-tauri/target/release/bundle/nsis/*.exe
       - name: Publicar em Releases (revela-latest)
         shell: bash
@@ -40,5 +40,5 @@ jobs:
           EXE=$(ls src-tauri/target/release/bundle/nsis/*.exe | head -1)
           gh release delete revela-latest --yes --cleanup-tag || true
           gh release create revela-latest "$EXE" --prerelease --target "$GITHUB_SHA" \
-            --title "Revela (última versão)" \
-            --notes "Instalador do Revela para Windows, gerado a partir do commit $GITHUB_SHA."
+            --title "teexj.raw (última versão)" \
+            --notes "Instalador do teexj.raw para Windows, gerado a partir do commit $GITHUB_SHA."

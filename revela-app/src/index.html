@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Revela</title>
+<title>teexj.raw</title>
 <style>
 /* Revela: darkroom look. Neutral charcoal so photos read true; one safelight red. */
 :root{color-scheme:dark;--bg:#121211;--pan:#1c1c1b;--pan2:#262624;--line:#33332f;--ink:#efede8;--mut:#a29f98;--acc:#ff4b3e;--accd:#ff4b3e33;--disp:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
@@ -155,7 +155,7 @@ td button{border:0;background:none;color:var(--mut);text-decoration:underline;pa
 </head>
 <body>
 <header class="top">
-  <div class="logo"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#ff4b3e" stroke-width="3"/><circle cx="14" cy="14" r="5" fill="#ff4b3e"/></svg>Revela</div>
+  <div class="logo"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#ff4b3e" stroke-width="3"/><circle cx="14" cy="14" r="5" fill="#ff4b3e"/></svg>teexj.raw</div>
   <nav><a href="#importar">Importar e escolher</a><a href="#estatisticas">Estatísticas</a><a href="#partilhar">Partilhar</a><a href="#definicoes">Definições</a></nav>
   <span class="sp"></span>
   <div id="cardchip"></div>
@@ -167,7 +167,7 @@ td button{border:0;background:none;color:var(--mut);text-decoration:underline;pa
   <div class="empty" id="empty">
     <svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true"><path d="M18 8h28l12 12v42a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4z" fill="#262624" stroke="#ff4b3e" stroke-width="3"/><path d="M26 8v12M34 8v12M42 8v12" stroke="#ff4b3e" stroke-width="3"/></svg>
     <h1>Insere o cartão de memória</h1>
-    <p class="note">O Revela deteta o cartão sozinho. Também podes abrir qualquer pasta com fotos.</p>
+    <p class="note">O teexj.raw deteta o cartão sozinho. Também podes abrir qualquer pasta com fotos.</p>
     <div class="acts" id="emptyacts"></div>
   </div>
   <div id="session" hidden>
@@ -221,7 +221,7 @@ td button{border:0;background:none;color:var(--mut);text-decoration:underline;pa
 <section class="view" id="v-definicoes" hidden>
   <div class="form">
     <h1 style="font-size:34px;margin:0">Definições</h1>
-    <label class="f">Pasta das fotos (o Revela cria Ano\DD-MM-AAAA dentro dela)<div class="path"><code id="s-dest">ainda não escolhida</code><button class="btn" id="s-pick">Escolher…</button></div></label>
+    <label class="f">Pasta das fotos (o teexj.raw cria Ano\DD-MM-AAAA dentro dela)<div class="path"><code id="s-dest">ainda não escolhida</code><button class="btn" id="s-pick">Escolher…</button></div></label>
     <div><div class="note" style="margin-bottom:6px">Ao importar</div><div class="seg" id="s-mode"><button data-m="copy">Copiar (o cartão fica igual)</button><button data-m="move">Mover (apaga do cartão)</button></div></div>
     <label class="chk"><input type="checkbox" id="s-only"> Importar só as fotos escolhidas</label>
     <label class="chk"><input type="checkbox" id="s-eject"> Ejetar o cartão quando a importação acabar sem erros</label>
@@ -231,7 +231,7 @@ td button{border:0;background:none;color:var(--mut);text-decoration:underline;pa
     <div><button class="btn" id="s-tpl">Nomes, pastas e metadados IPTC…</button></div>
     <h2 style="font-size:24px;margin:18px 0 0">Escolher no iPhone</h2>
     <label class="f">Pasta de chegada: para onde chegam as fotos enviadas pelo botão Enviar do iPhone (ou pelo Image Transfer Utility 2 da Canon, iCloud Drive ou OneDrive)<div class="path"><code id="s-inbox">ainda não escolhida</code><button class="btn" id="s-inpick">Escolher…</button></div></label>
-    <label class="chk"><input type="checkbox" id="s-remote"> Deixar o iPhone ligar-se ao Revela para escolher as fotos</label>
+    <label class="chk"><input type="checkbox" id="s-remote"> Deixar o iPhone ligar-se ao teexj.raw para escolher as fotos</label>
     <label class="chk"><input type="checkbox" id="s-awake"> Não deixar o PC adormecer enquanto houver pasta de chegada</label>
     <div class="panel" id="s-rinfo" hidden></div>
     <p class="note">Estrelas, cor, legenda e metadados IPTC ficam num ficheiro .xmp ao lado de cada RAW. As rejeitadas levam a marca de rejeitada do Lightroom. Os JPEG não levam .xmp, porque o Lightroom o ignora.</p>
@@ -702,7 +702,7 @@ async function drawShare(){
   cells.forEach(([v,l],i)=>{const cx=i<4?L+(i%2)*(W-2*L)/2:L,cy=y+Math.floor(i/2)*gap;
     x.fillStyle='#efede8';x.font=`700 ${i<4?60:46}px ${F}`;x.fillText(fit(v,i<4?(W-2*L)/2-24:W-2*L),cx,cy+60);
     x.fillStyle='#a29f98';x.font=`400 30px ${F}`;x.fillText(l,cx,cy+104)});
-  x.fillStyle='#ff4b3e';x.beginPath();x.arc(L+18,H-80,18,0,7);x.fill();x.fillStyle='#efede8';x.font=`700 36px ${F}`;x.fillText('Revela',L+50,H-68);
+  x.fillStyle='#ff4b3e';x.beginPath();x.arc(L+18,H-80,18,0,7);x.fill();x.fillStyle='#efede8';x.font=`700 36px ${F}`;x.fillText('teexj.raw',L+50,H-68);
 }
 $('#sh-scope').addEventListener('change',drawShare);
 $('#sh-fmt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fmt=b.dataset.r;for(const x of $('#sh-fmt').children)x.setAttribute('aria-pressed',x===b);drawShare()});
@@ -744,7 +744,7 @@ async function renderRemote(){
   <p class="note" style="margin:0 0 6px">No iPhone, abre no Safari um destes endereços:</p>
   <div class="folders" style="margin:0 0 10px">${i.urls.map(u=>`<div><span>${esc(u)}</span></div>`).join('')}</div>
   ${i.tailscale?'<p class="note">Tailscale ligado: funciona em qualquer sítio com rede.</p>':'<p class="wt">Fora de casa só funciona com o Tailscale: instala-o neste PC e no iPhone (tailscale.com, grátis) e entra com a mesma conta nos dois.</p>'}
-  <p class="note">Depois, no Safari: Partilhar › Adicionar ao ecrã principal, e fica como uma app. Na primeira vez, o Windows pode perguntar se deixa o Revela usar a rede: diz que sim (redes privadas).</p>`;
+  <p class="note">Depois, no Safari: Partilhar › Adicionar ao ecrã principal, e fica como uma app. Na primeira vez, o Windows pode perguntar se deixa o teexj.raw usar a rede: diz que sim (redes privadas).</p>`;
 }
 $('#s-rinfo').addEventListener('click',async e=>{if(e.target.id==='s-newpin'){cfg.pin=await invoke('new_pin');saveCfg();pushInbox();toast('PIN novo. O iPhone vai pedir o PIN outra vez só se saíres da sessão.')}});
 $('#s-inpick').addEventListener('click',async()=>{const d=await invoke('pick_folder',{title:'Pasta de chegada das fotos'});if(d){cfg.inbox=d;saveCfg();renderSettings();pushInbox()}});
