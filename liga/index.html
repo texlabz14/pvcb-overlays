@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liga ao vivo: overlay para TikTok</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Big+Shoulders+Display:wght@800;900&display=swap">
+<style>
+/* Tela fixa de 1080x1920. Topo (0-150) e fundo (1500-1920) ficam livres: o TikTok põe lá o perfil e o chat. */
+:root{--campo:#12372a;--campo2:#0c2a20;--papel:#f4ecd8;--papel2:#e9dfc6;--tinta:#10231b;--sumido:#5c6a5f;--verm:#d8232a;--amar:#f6c445;
+  --titulo:'Big Shoulders Display','Arial Narrow',Impact,sans-serif;--texto:'Barlow Condensed','Arial Narrow',sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:transparent}
+#tela{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:0 0;overflow:hidden;color:var(--papel);font:600 36px/1.1 var(--texto);font-variant-numeric:tabular-nums}
+#fundo{position:absolute;inset:0;background:var(--campo)}
+#fundo::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg,transparent 0 160px,var(--campo2) 160px 320px);opacity:.55}
+.camara #fundo{bottom:420px}
+#cab{position:absolute;left:40px;right:40px;top:150px;height:140px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+#cab h1{font:900 124px/.9 var(--titulo);white-space:nowrap}
+#cab p{font-size:38px;text-align:right;padding-bottom:8px;color:var(--amar)}
+#palco{position:absolute;left:40px;right:40px;top:310px;height:1020px}
+.cena{position:absolute;inset:0;animation:entra .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes entra{from{opacity:0;transform:translateY(28px)}}
+.esc{flex:none;display:grid;place-items:center;position:relative;font:700 22px var(--texto);color:#fff}
+.esc img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.esc.ok{background:none!important;color:transparent}
+
+/* jornada */
+.jogo{position:relative;height:106px;margin-bottom:7px;background:var(--papel);color:var(--tinta);display:grid;grid-template-columns:1fr 190px 1fr;align-items:center}
+.jogo .eq{display:flex;align-items:center;gap:16px;padding:0 20px;font-size:42px;font-weight:700;min-width:0;white-space:nowrap}
+.jogo .eq.c{justify-content:flex-end}
+.jogo .esc{width:62px;height:62px}
+.jogo .perde{color:var(--sumido);font-weight:600}
+.meio{height:100%;background:var(--tinta);color:var(--papel);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.meio b{font:900 62px/.95 var(--titulo)}
+.meio small{font-size:27px;font-weight:600;color:var(--papel2)}
+.meio .hora{font:800 46px/1 var(--titulo)}
+.vivo .meio{background:var(--verm)}
+.vivo .meio small{color:#fff}
+
+/* classificação */
+.colunas,.lin{display:grid;grid-template-columns:70px 66px 72px 1fr 82px 110px 116px;align-items:center}
+.colunas{height:38px;font-size:28px;color:var(--papel2)}
+.colunas span,.lin .n{text-align:center}
+.lin{position:absolute;left:0;right:0;height:51px;background:var(--papel);color:var(--tinta);font-size:36px;transition:transform 1.5s cubic-bezier(.5,0,.15,1)}
+.lin .p{font:900 40px/51px var(--titulo);text-align:center;background:var(--papel2);height:100%}
+.lin.lider .p{background:var(--amar)}
+.lin.play .p{background:#8c5a52;color:#fff}
+.lin.desce .p{background:var(--verm);color:#fff}
+.lin .mv{font-size:29px;font-weight:700;text-align:center;color:var(--sumido)}
+.lin .mv.s{color:#0a7a34}.lin .mv.b{color:var(--verm)}
+.lin .esc{width:42px;height:42px;font-size:15px}
+.lin .nome{font-weight:700;font-size:39px;white-space:nowrap}
+.lin .pts{font:900 44px/51px var(--titulo);text-align:center;background:var(--tinta);color:var(--papel);height:100%}
+
+/* palpite */
+.duelo{background:var(--papel);color:var(--tinta);height:400px;display:grid;grid-template-columns:1fr 200px 1fr;align-items:center;text-align:center}
+.duelo .esc{width:200px;height:200px;margin:0 auto 18px;font-size:60px}
+.duelo .nm{font:900 62px/1 var(--titulo)}
+.duelo .q b{display:block;font:900 72px/1 var(--titulo)}
+.duelo .q span{font-size:36px}
+.barras{display:flex;height:130px;margin-top:16px;gap:6px}
+.barras div{min-width:160px;flex-basis:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-size:30px;transition:flex-grow .6s}
+.barras b{font:900 60px/1 var(--titulo)}
+.tops{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}
+.tops div{height:150px;border:3px solid var(--papel2);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:32px}
+.tops b{font:900 72px/1 var(--titulo)}
+.apelo{margin-top:26px;text-align:center;font-size:48px;line-height:1.2}
+.apelo b{color:var(--amar);font-weight:700}
+.vazio{height:296px;margin-top:16px;border:3px dashed var(--papel2);display:grid;place-items:center;text-align:center;font-size:46px;line-height:1.25;padding:0 60px}
+
+/* adeptos e liga dos palpites */
+.adep{position:relative;height:94px;margin-bottom:8px;background:var(--campo2);display:flex;align-items:center;gap:20px;padding:0 24px;font-size:46px;font-weight:700}
+.adep i{position:absolute;left:0;top:0;bottom:0;transition:width .6s}
+.adep>*:not(i){position:relative}
+.adep .esc{width:66px;height:66px}
+.adep .chapa{background:var(--papel);padding:6px;width:78px;height:78px;display:grid;place-items:center}
+.adep .v{margin-left:auto;font:900 56px var(--titulo)}
+.adep .lugar{margin:0;width:64px;color:var(--amar)}
+.adep .nome{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 4px rgba(0,0,0,.45)}
+.adep small{font-size:32px;font-weight:600}
+
+/* faixa do chat */
+#faixa{position:absolute;left:40px;right:40px;top:1350px;height:130px;background:var(--amar);color:var(--tinta);display:flex;align-items:center;padding:0 30px;overflow:hidden;font-size:46px;font-weight:600}
+#faixa div{width:100%;text-align:center;animation:entra .35s}
+#faixa b{font-weight:700;background:var(--tinta);color:var(--papel);padding:2px 16px 6px;margin:0 4px;white-space:nowrap}
+#faixa.acao{background:var(--papel)}
+#golo{position:absolute;left:0;right:0;top:520px;height:560px;background:var(--verm);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:5}
+#golo.on{display:flex;animation:golo .5s cubic-bezier(.2,.9,.2,1)}
+@keyframes golo{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+#golo b{font:900 300px/.85 var(--titulo)}
+#golo span{font-size:64px;font-weight:700;margin-top:20px}
+#aviso{position:absolute;left:40px;right:40px;top:1490px;font-size:28px;color:var(--papel2);text-align:center}
+</style>
+</head>
+<body>
+<div id="tela">
+  <div id="fundo"></div>
+  <div id="cab"><h1 id="titulo"></h1><p id="sub"></p></div>
+  <div id="palco"></div>
+  <div id="faixa"></div>
+  <div id="aviso"></div>
+  <div id="golo"><b>GOLO</b><span></span></div>
+</div>
+<script src="calendario.js"></script>
+<script src="logica.js"></script>
+<script>
+const L = Liga, CAL = CALENDARIO, $ = s => document.querySelector(s);
+const Q = new URLSearchParams(location.search);
+if (Q.get('camara')) document.body.classList.add('camara');
+const API = 'https://site.api.espn.com/apis/site/v2/sports/soccer/por.1/scoreboard';
+const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const MESES = ['202608','202609','202610','202611','202612','202701','202702','202703','202704','202705'];
+
+/* ---------- memória local (o OBS guarda-a entre sessões) ---------- */
+const ler = (k, d) => { try { return JSON.parse(localStorage.getItem('liga2627.' + k)) || d; } catch { return d; } };
+const porGuardar = new Set();
+const guardar = k => porGuardar.add(k);
+const mem = { jogos: ler('jogos', {}), palpites: ler('palpites', {}), adeptos: ler('adeptos', {}) };
+setInterval(() => { for (const k of porGuardar) try { localStorage.setItem('liga2627.' + k, JSON.stringify(mem[k])); } catch {} porGuardar.clear(); }, 1500);
+
+/* ---------- ajudas de ecrã ---------- */
+function el(tag, cls, ...filhos) {
+  const e = document.createElement(tag); if (cls) e.className = cls;
+  for (const f of filhos) if (f != null) e.append(f);
+  return e;
+}
+const nome = id => L.EQUIPAS[id].nome;
+function escudo(id) {
+  const e = el('span', 'esc', nome(id).replace(/^(FC|SC|V\.|E\.|Ac\.) /, '').slice(0, 3).toUpperCase());
+  e.style.background = L.EQUIPAS[id].cor;
+  const i = new Image(); i.alt = '';
+  i.onload = () => e.classList.add('ok'); i.onerror = () => i.remove();
+  i.src = `https://a.espncdn.com/i/teamlogos/soccer/500/${id}.png`;
+  e.append(i); return e;
+}
+const fmt = o => { const f = new Intl.DateTimeFormat('pt-PT', { timeZone: 'Europe/Lisbon', ...o }); return d => f.format(d); };
+const hora = fmt({ hour: '2-digit', minute: '2-digit' }), chaveDia = fmt({ year: 'numeric', month: '2-digit', day: '2-digit' });
+const diaMes = fmt({ day: 'numeric', month: '2-digit' }), diaSem = fmt({ weekday: 'long' });
+const quando = d => chaveDia(d) === chaveDia(Date.now()) ? 'Hoje' : chaveDia(d) === chaveDia(Date.now() + 864e5) ? 'Amanhã' : diaMes(d);
+function escala() {
+  const k = Math.min(innerWidth / 1080, innerHeight / 1920);
+  $('#tela').style.transform = `translate(${(innerWidth - 1080 * k) / 2}px,${(innerHeight - 1920 * k) / 2}px) scale(${k})`;
+}
+addEventListener('resize', escala); escala();
+
+/* ---------- cenas ---------- */
+let atual = { cena: 'jornada', n: 1 };
+function cabecalho(t, s) { $('#titulo').textContent = t; $('#sub').textContent = s || ''; }
+const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+
+const CENAS = {
+  jornada(n) {
+    const js = CAL[n - 1].map(id => mem.jogos[id] || { id, casa: id.split('-')[0], fora: id.split('-')[1], estado: 'porjogar', data: 0 }).sort((a, b) => a.data - b.data);
+    const f = js.filter(j => j.estado === 'fim').length;
+    cabecalho('Jornada ' + n, f === 9 ? 'Resultados finais' : f || js.some(L.conta) ? `${f} de 9 jogos terminados` : 'Próximos jogos');
+    const c = el('div', 'cena');
+    for (const j of js) {
+      const m = el('div', 'meio'), tem = L.conta(j);
+      if (tem) m.append(el('b', '', `${j.gc}-${j.gf}`));
+      if (j.estado === 'vivo') m.append(el('small', '', j.minuto || 'Ao vivo'));
+      if (!tem) j.estado === 'adiado' || !j.data ? m.append(el('small', '', j.data ? 'Adiado' : 'Por marcar'))
+        : m.append(el('span', 'hora', hora(j.data)), el('small', '', quando(j.data)));
+      const q = j.estado === 'fim' ? Math.sign(j.gc - j.gf) : 0;
+      c.append(el('div', 'jogo ' + j.estado,
+        el('div', 'eq c' + (q < 0 ? ' perde' : ''), nome(j.casa), escudo(j.casa)), m,
+        el('div', 'eq' + (q > 0 ? ' perde' : ''), escudo(j.fora), nome(j.fora))));
+    }
+    return c;
+  },
+  tabela(n, semAnim) {
+    const t = L.classificacao(CAL, mem.jogos, n), antes = n > 1 ? L.classificacao(CAL, mem.jogos, n - 1) : t;
+    const pa = Object.fromEntries(antes.map(r => [r.id, r.pos]));
+    const falta = CAL[n - 1].filter(id => !mem.jogos[id] || mem.jogos[id].estado !== 'fim').length;
+    const vivo = CAL.slice(0, n).flat().some(id => mem.jogos[id] && mem.jogos[id].estado === 'vivo');
+    cabecalho('Classificação', `Após a jornada ${n}` + (vivo ? ', em direto' : falta ? `, ${plural(falta, 'jogo em falta', 'jogos em falta')}` : ''));
+    const c = el('div', 'cena'), h = el('div', 'colunas');
+    for (const x of ['', '', '', '', 'J', 'DG', 'Pts']) h.append(el('span', '', x));
+    c.append(h);
+    const y = p => `translateY(${38 + (p - 1) * 54.5}px)`, linhas = [];
+    for (const r of t) {
+      const d = pa[r.id] - r.pos;
+      const l = el('div', 'lin' + (r.pos === 1 ? ' lider' : r.pos === 16 ? ' play' : r.pos > 16 ? ' desce' : ''),
+        el('span', 'p', String(r.pos)), el('span', 'mv' + (d > 0 ? ' s' : d < 0 ? ' b' : ''), d > 0 ? '▲' + d : d < 0 ? '▼' + -d : '–'),
+        escudo(r.id), el('span', 'nome', nome(r.id)), el('span', 'n', String(r.j)),
+        el('span', 'n', (r.dg > 0 ? '+' : r.dg < 0 ? '−' : '') + Math.abs(r.dg)), el('span', 'pts', String(r.pts)));
+      l.style.top = 0; l.style.transform = y(semAnim ? r.pos : pa[r.id]);
+      linhas.push([l, r.pos]); c.append(l);
+    }
+    if (!semAnim) setTimeout(() => linhas.forEach(([l, p]) => l.style.transform = y(p)), 1300);
+    return c;
+  },
+  palpite() {
+    const j = jogoPalpite(), c = el('div', 'cena');
+    if (!j) { cabecalho('Palpites'); c.append(el('div', 'vazio', 'Ainda não há próximo jogo marcado')); return c; }
+    const ps = Object.values(mem.palpites[j.id] || {});
+    cabecalho('Quem ganha?', ps.length ? plural(ps.length, 'palpite', 'palpites') : 'Palpites abertos');
+    c.append(el('div', 'duelo', el('div', '', escudo(j.casa), el('div', 'nm', nome(j.casa))),
+      el('div', 'q', el('b', '', hora(j.data)), el('span', '', quando(j.data))),
+      el('div', '', escudo(j.fora), el('div', 'nm', nome(j.fora)))));
+    if (ps.length) {
+      const k = [1, 0, -1].map(s => ps.filter(p => Math.sign(p.c - p.f) === s).length), b = el('div', 'barras');
+      [[nome(j.casa), L.EQUIPAS[j.casa].cor], ['Empate', '#5c6a5f'], [nome(j.fora), L.EQUIPAS[j.fora].cor]].forEach(([t, cor], i) => {
+        const d = el('div', '', el('b', '', Math.round(100 * k[i] / ps.length) + '%'), t);
+        d.style.background = cor; d.style.flexGrow = k[i] || .01; b.append(d);
+      });
+      const cont = {}; for (const p of ps) cont[p.c + '-' + p.f] = (cont[p.c + '-' + p.f] || 0) + 1;
+      const tops = el('div', 'tops');
+      for (const [r, q] of Object.entries(cont).sort((a, b) => b[1] - a[1]).slice(0, 3)) tops.append(el('div', '', el('b', '', r), plural(q, 'palpite', 'palpites')));
+      c.append(b, tops);
+    } else c.append(el('div', 'vazio', 'Sê o primeiro a dar um palpite'));
+    const a = el('p', 'apelo'); a.append('Escreve o resultado no chat, por exemplo ', el('b', '', '2-1'), el('br'), 'Exato vale 3 pontos, vencedor certo vale 1'); c.append(a);
+    return c;
+  },
+  adeptos() {
+    const t = {}; let n = 0;
+    for (const a of Object.values(mem.adeptos)) { t[a.id] = (t[a.id] || 0) + 10 + Math.floor((a.gostos || 0) / 10); n++; }
+    const r = Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 8), c = el('div', 'cena');
+    cabecalho('Adeptos', n ? plural(n, 'adepto', 'adeptos') : '');
+    for (const [id, p] of r) {
+      const i = el('i'); i.style.width = 100 * p / r[0][1] + '%'; i.style.background = L.EQUIPAS[id].cor;
+      c.append(el('div', 'adep', i, el('span', 'chapa', escudo(id)), el('span', 'nome', nome(id)), el('span', 'v', String(p))));
+    }
+    if (!r.length) c.append(el('div', 'vazio', 'Nenhum clube tem adeptos ainda. Escreve o nome do teu no chat'));
+    const a = el('p', 'apelo'); a.append('Cada adepto dá ', el('b', '', '10 pontos'), ', cada 10 gostos dão ', el('b', '', 'mais 1')); c.append(a);
+    return c;
+  },
+  mestres() {
+    const r = L.ligaPalpites(mem.palpites, mem.jogos).slice(0, 9), c = el('div', 'cena');
+    cabecalho('Mestres', 'Pontos em palpites na época');
+    r.forEach((x, i) => c.append(el('div', 'adep', el('span', 'v lugar', i + 1 + '.'), el('span', 'nome', x.nome), el('small', '', plural(x.exatos, 'exato', 'exatos')), el('span', 'v', String(x.pts)))));
+    if (!r.length) c.append(el('div', 'vazio', 'Os pontos aparecem quando acabar o primeiro jogo com palpites'));
+    return c;
+  },
+};
+function mostrar(cena, n, semAnim) {
+  atual = { cena, n: n || atual.n };
+  const c = CENAS[cena](atual.n, semAnim);
+  if (semAnim) c.style.animation = 'none';
+  $('#palco').replaceChildren(c);
+}
+const redesenhar = () => mostrar(atual.cena, atual.n, true);
+let redPend; const redesenharJa = () => { redPend = redPend || setTimeout(() => { redPend = 0; redesenhar(); }, 500); };
+const nAtual = () => L.jornadaAtual(CAL, mem.jogos);
+const jogoPalpite = () => L.proximoJogo(mem.jogos, L.classificacao(CAL, mem.jogos, 34), Date.now());
+
+/* ---------- realização: pedidos do chat primeiro, depois a volta automática ---------- */
+const SEG = +Q.get('segundos') || 14;
+let volta = [], pedidos = [], pausa = false, temporizador, historico = 0;
+function novaVolta() {
+  const n = nAtual();
+  volta = [['jornada', n], ['tabela', n], ['palpite'], ['adeptos']];
+  if (L.ligaPalpites(mem.palpites, mem.jogos).length) volta.push(['mestres']);
+  if (n > 1) { historico = historico % (n - 1) + 1; volta.push(['jornada', historico], ['tabela', historico]); }
+}
+function seguinte() {
+  clearTimeout(temporizador);
+  if (pausa) return;
+  let p = pedidos.shift();
+  if (p) { if (p[2]) acao(p[2], ` pediu a jornada ${p[1]}`); }
+  else { if (!volta.length) novaVolta(); p = volta.shift(); }
+  mostrar(p[0], p[1]);
+  temporizador = setTimeout(seguinte, SEG * 1000);
+}
+function manual(cena, n) { pausa = true; clearTimeout(temporizador); mostrar(cena, n); }
+function epoca() { pausa = false; pedidos = []; volta = []; for (let i = 1; i <= nAtual(); i++) volta.push(['jornada', i], ['tabela', i]); seguinte(); }
+
+/* ---------- faixa ---------- */
+const DICAS = [['Escreve ', 'J5', ' para veres a jornada 5'], ['Escreve o nome do teu ', 'clube', ' e soma pontos'], ['Dá o teu palpite: ', '2-1', ''], ['Escreve ', 'tabela', ' para a classificação']];
+let dica = 0, faixaLivre = 0;
+function faixa(partes, cls) { const d = el('div'); d.append(partes[0], partes[1] ? el('b', '', partes[1]) : '', partes[2] || ''); $('#faixa').className = cls || ''; $('#faixa').replaceChildren(d); }
+function acao(quem, oque) { faixa(['', quem, oque], 'acao'); faixaLivre = Date.now() + 4000; }
+function rodarDica() { if (Date.now() >= faixaLivre) faixa(DICAS[dica++ % DICAS.length]); }
+setInterval(rodarDica, 5000); rodarDica();
+
+/* ---------- chat ---------- */
+function chat(ev) {
+  const nick = Array.from(String(ev.nome || ev.uid || 'Alguém')).slice(0, 16).join(''), uid = String(ev.uid || nick);
+  if (ev.tipo === 'gosto') {
+    const a = mem.adeptos[uid];
+    if (a) { a.gostos = (a.gostos || 0) + (+ev.n || 1); guardar('adeptos'); if (atual.cena === 'adeptos') redesenharJa(); }
+    return;
+  }
+  if (ev.tipo === 'segue') return acao(nick, ' começou a seguir');
+  if (ev.tipo === 'presente') return acao(nick, ' enviou um presente. Obrigado!');
+  if (ev.tipo !== 'chat') return;
+  const c = L.interpretar(ev.texto);
+  if (!c) return;
+  if (c.tipo === 'jornada') {
+    if (pedidos.length >= 6 || pedidos.some(p => p[1] === c.n)) return;
+    pedidos.push(['jornada', c.n, nick], ['tabela', c.n]);
+    acao(nick, ` pediu a jornada ${c.n}`);
+  } else if (c.tipo === 'tabela') {
+    if (!pedidos.length) pedidos.push(['tabela', nAtual()]);
+  } else if (c.tipo === 'clube') {
+    const v = mem.adeptos[uid];
+    if (v && v.id === c.id) return;
+    mem.adeptos[uid] = { id: c.id, gostos: 0 }; guardar('adeptos');
+    acao(nick, ` é ${nome(c.id)}`);
+    if (atual.cena === 'adeptos') redesenharJa();
+  } else {
+    const j = jogoPalpite(), p = j && L.orientar(c, j);
+    if (!p) return;
+    (mem.palpites[j.id] = mem.palpites[j.id] || {})[uid] = { nome: nick, ...p }; guardar('palpites');
+    acao(nick, ` diz ${nome(j.casa)} ${p.c}-${p.f} ${nome(j.fora)}`);
+    if (atual.cena === 'palpite') redesenharJa();
+  }
+}
+
+/* ---------- comandos do painel e do teclado ---------- */
+function comando(c) {
+  const [k, v] = String(c).split(':');
+  if (k === 'auto') { pausa = false; seguinte(); }
+  else if (k === 'pausa') { pausa = true; clearTimeout(temporizador); }
+  else if (k === 'epoca') epoca();
+  else if (k === 'mais' || k === 'menos') { const n = Math.min(34, Math.max(1, atual.n + (k === 'mais' ? 1 : -1))); manual(atual.cena === 'tabela' ? 'tabela' : 'jornada', n); }
+  else if (k === 'jornada' || k === 'tabela') { const n = +v || atual.n; if (n >= 1 && n <= 34) manual(k, n); }
+  else if (['palpite', 'adeptos', 'mestres'].includes(k)) manual(k);
+  else if (k === 'atual') manual('jornada', nAtual());
+  else if (k === 'zerar') { mem.adeptos = {}; guardar('adeptos'); redesenhar(); }
+}
+const TECLAS = { ArrowRight: 'mais', ArrowLeft: 'menos', 1: 'jornada', 2: 'tabela', 3: 'palpite', 4: 'adeptos', 5: 'mestres', a: 'auto', p: 'pausa', e: 'epoca' };
+addEventListener('keydown', e => { if (TECLAS[e.key]) comando(TECLAS[e.key]); });
+
+/* ---------- resultados ---------- */
+let falhou = false;
+async function buscar(datas) {
+  let r = LOCAL && await fetch('/resultados?d=' + datas).catch(() => null);
+  if (!r || !r.ok) r = await fetch(`${API}?dates=${datas}&limit=200`);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return L.lerEspn(await r.json()).filter(j => L.EQUIPAS[j.casa] && L.EQUIPAS[j.fora]);
+}
+function aviso() { $('#aviso').textContent = falhou ? 'Sem ligação aos resultados, a mostrar os últimos guardados' : ''; }
+async function tudo() {
+  const r = await Promise.allSettled(MESES.map(buscar));
+  falhou = r.some(x => x.status === 'rejected');
+  L.juntar(mem.jogos, r.filter(x => x.status === 'fulfilled').flatMap(x => x.value));
+  guardar('jogos'); aviso();
+}
+const ymd = d => new Date(d).toISOString().slice(0, 10).replace(/-/g, '');
+let espera = [];
+function golo(j, id) { espera.push([j, id]); if (espera.length === 1) festejar(); }
+function festejar() {
+  const [j, id] = espera[0], g = $('#golo');
+  g.style.background = L.EQUIPAS[id].cor;
+  g.querySelector('span').textContent = `${nome(j.casa)} ${j.gc}-${j.gf} ${nome(j.fora)}`; g.classList.add('on');
+  setTimeout(() => { g.classList.remove('on'); espera.shift(); if (espera.length) setTimeout(festejar, 300); }, 6000);
+}
+async function hoje() {
+  try {
+    /* o ESPN recusa intervalos de datas; ontem entra por causa dos jogos que passam da meia-noite */
+    const novos = (await Promise.all([ymd(Date.now() - 864e5), ymd(Date.now())].map(buscar))).flat();
+    const antes = Object.fromEntries(novos.map(j => [j.id, mem.jogos[j.id]]));
+    L.juntar(mem.jogos, novos); guardar('jogos'); falhou = false;
+    let mudou = false;
+    for (const id in antes) {
+      const a = antes[id], j = mem.jogos[id];
+      if (!a || a === j) continue;
+      if (a.estado !== j.estado || a.gc !== j.gc || a.gf !== j.gf || a.minuto !== j.minuto) mudou = true;
+      if (a.estado === 'vivo') { if (j.gc > a.gc) golo(j, j.casa); if (j.gf > a.gf) golo(j, j.fora); }
+    }
+    if (mudou) redesenhar();
+  } catch { falhou = true; }
+  aviso();
+  const perto = Object.values(mem.jogos).some(j => j.estado === 'vivo' || (j.estado === 'porjogar' && Math.abs(j.data - Date.now()) < 9e5));
+  setTimeout(hoje, perto ? 20000 : 120000);
+}
+
+/* ---------- ligação ao servidor local (chat do TikTok) ---------- */
+if (LOCAL) {
+  const s = new EventSource('/eventos');
+  s.onmessage = m => { const e = JSON.parse(m.data); e.tipo === 'comando' ? comando(e.valor) : chat(e); };
+}
+
+/* ?demo=1 inventa um chat, para ensaiar sem estar em direto. Não guarda nada. */
+function demo() {
+  mem.palpites = {}; mem.adeptos = {}; porGuardar.add = () => porGuardar;
+  const N = ['Rita', 'Tiago', 'Bruna', 'Zé Pedro', 'Inês', 'Marco', 'Sofia', 'Duarte', 'Carla', 'Nuno', 'Lara', 'Vasco'];
+  const T = ['benfica', 'Força Porto', 'sporting', 'SPORTING', 'slb', 'Braga', 'vitória', '2-1', '1-1', '0-2', '2-1', '3-1', '1-0', 'boa noite', 'gil vicente'];
+  let i = 0; const x = a => a[Math.floor(Math.random() * a.length)];
+  const um = () => { i++; const uid = 'demo' + i, nome = x(N) + i; chat({ tipo: 'chat', uid, nome, texto: i % 25 === 0 ? 'J' + (1 + Math.floor(Math.random() * nAtual())) : x(T) }); chat({ tipo: 'gosto', uid, n: 15 }); };
+  for (let k = 0; k < 24; k++) um();
+  setInterval(um, 2500);
+}
+
+(async () => {
+  if (!Object.keys(mem.jogos).length) cabecalho('Liga 26/27', 'A carregar resultados');
+  await tudo();
+  if (Q.get('demo')) demo();
+  seguinte(); hoje(); setInterval(tudo, 36e5);
+})();
+</script>
+</body>
+</html>
