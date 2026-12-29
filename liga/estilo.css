@@ -1,0 +1,97 @@
+/* Tela fixa de 1080x1920. Topo (0-150) e fundo (1500-1920) ficam livres: o TikTok põe lá o perfil e o chat. */
+:root{--campo:#12372a;--campo2:#0c2a20;--papel:#f4ecd8;--papel2:#e9dfc6;--tinta:#10231b;--sumido:#5c6a5f;--verm:#d8232a;--amar:#f6c445;
+  --titulo:'Big Shoulders Display','Arial Narrow',Impact,sans-serif;--texto:'Barlow Condensed','Arial Narrow',sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:transparent}
+#tela{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:0 0;overflow:hidden;color:var(--papel);font:600 36px/1.1 var(--texto);font-variant-numeric:tabular-nums}
+#fundo{position:absolute;inset:0;background:var(--campo)}
+#fundo::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg,transparent 0 160px,var(--campo2) 160px 320px);opacity:.55}
+.camara #fundo{bottom:420px}
+#cab{position:absolute;left:40px;right:40px;top:150px;height:140px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px}
+#cab h1{font:900 124px/.9 var(--titulo);white-space:nowrap}
+#cab p{font-size:38px;text-align:right;padding-bottom:8px;color:var(--amar)}
+#palco{position:absolute;left:40px;right:40px;top:310px;height:1020px}
+.cena{position:absolute;inset:0;animation:entra .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes entra{from{opacity:0;transform:translateY(28px)}}
+.esc{flex:none;display:grid;place-items:center;position:relative;font:700 22px var(--texto);color:#fff}
+.esc img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.esc.ok{background:none!important;color:transparent}
+
+/* jornada */
+.jogo{position:relative;height:106px;margin-bottom:7px;background:var(--papel);color:var(--tinta);display:grid;grid-template-columns:1fr 190px 1fr;align-items:center}
+.jogo .eq{display:flex;align-items:center;gap:16px;padding:0 20px;font-size:42px;font-weight:700;min-width:0;white-space:nowrap}
+.jogo .eq.c{justify-content:flex-end}
+.jogo .esc{width:62px;height:62px}
+.jogo .perde{color:var(--sumido);font-weight:600}
+.meio{height:100%;background:var(--tinta);color:var(--papel);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.meio b{font:900 62px/.95 var(--titulo)}
+.meio small{font-size:27px;font-weight:600;color:var(--papel2)}
+.meio .hora{font:800 46px/1 var(--titulo)}
+.vivo .meio{background:var(--verm)}
+.vivo .meio small{color:#fff}
+
+/* classificação */
+.colunas,.lin{display:grid;grid-template-columns:70px 66px 72px 1fr 82px 110px 116px;align-items:center}
+.colunas{height:38px;font-size:28px;color:var(--papel2)}
+.colunas span,.lin .n{text-align:center}
+.lin{position:absolute;left:0;right:0;height:51px;background:var(--papel);color:var(--tinta);font-size:36px;transition:transform 1.5s cubic-bezier(.5,0,.15,1)}
+.lin .p{font:900 40px/51px var(--titulo);text-align:center;background:var(--papel2);height:100%}
+.lin.lider .p{background:var(--amar)}
+.lin.play .p{background:#8c5a52;color:#fff}
+.lin.desce .p{background:var(--verm);color:#fff}
+.lin .mv{font-size:29px;font-weight:700;text-align:center;color:var(--sumido)}
+.lin .mv.s{color:#0a7a34}.lin .mv.b{color:var(--verm)}
+.lin .esc{width:42px;height:42px;font-size:15px}
+.lin .nome{font-weight:700;font-size:39px;white-space:nowrap}
+.lin .pts{font:900 44px/51px var(--titulo);text-align:center;background:var(--tinta);color:var(--papel);height:100%}
+
+/* palpite */
+.duelo{background:var(--papel);color:var(--tinta);height:400px;display:grid;grid-template-columns:1fr 200px 1fr;align-items:center;text-align:center}
+.duelo .esc{width:200px;height:200px;margin:0 auto 18px;font-size:60px}
+.duelo .nm{font:900 62px/1 var(--titulo)}
+.duelo .q b{display:block;font:900 72px/1 var(--titulo)}
+.duelo .q span{font-size:36px}
+.barras{display:flex;height:130px;margin-top:16px;gap:6px}
+.barras div{min-width:160px;flex-basis:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-size:30px;transition:flex-grow .6s}
+.barras b{font:900 60px/1 var(--titulo)}
+.tops{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}
+.tops div{height:150px;border:3px solid var(--papel2);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:32px}
+.tops b{font:900 72px/1 var(--titulo)}
+.apelo{margin-top:26px;text-align:center;font-size:48px;line-height:1.2}
+.apelo b{color:var(--amar);font-weight:700}
+.vazio{height:296px;margin-top:16px;border:3px dashed var(--papel2);display:grid;place-items:center;text-align:center;font-size:46px;line-height:1.25;padding:0 60px}
+
+/* adeptos e liga dos palpites */
+.adep{position:relative;height:94px;margin-bottom:8px;background:var(--campo2);display:flex;align-items:center;gap:20px;padding:0 24px;font-size:46px;font-weight:700}
+.adep i{position:absolute;left:0;top:0;bottom:0;transition:width .6s}
+.adep>*:not(i){position:relative}
+.adep .esc{width:66px;height:66px}
+.adep .chapa{background:var(--papel);padding:6px;width:78px;height:78px;display:grid;place-items:center}
+.adep .v{margin-left:auto;font:900 56px var(--titulo)}
+.adep .lugar{margin:0;width:64px;color:var(--amar)}
+.adep .nome{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 4px rgba(0,0,0,.45)}
+.adep small{font-size:32px;font-weight:600}
+
+/* faixa do chat */
+#faixa{position:absolute;left:40px;right:40px;top:1350px;height:130px;background:var(--amar);color:var(--tinta);display:flex;align-items:center;padding:0 30px;overflow:hidden;font-size:46px;font-weight:600}
+#faixa div{width:100%;text-align:center;animation:entra .35s}
+#faixa b{font-weight:700;background:var(--tinta);color:var(--papel);padding:2px 16px 6px;margin:0 4px;white-space:nowrap}
+#faixa.acao{background:var(--papel)}
+#golo{position:absolute;left:0;right:0;top:520px;height:560px;background:var(--verm);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;z-index:5}
+#golo.on{display:flex;animation:golo .5s cubic-bezier(.2,.9,.2,1)}
+@keyframes golo{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+#golo b{font:900 300px/.85 var(--titulo)}
+#golo span{font-size:64px;font-weight:700;margin-top:20px}
+#aviso{position:absolute;left:40px;right:40px;top:1490px;font-size:28px;color:var(--papel2);text-align:center}
+
+/* campeonato do chat */
+#cab p.relogio{font:900 124px/.9 var(--titulo);padding:0}
+.jogo .lug{font-size:28px;font-weight:600;color:var(--sumido)}
+.jogo .meio b.g{font-size:50px}
+.jogo .eq{height:100%;position:relative}
+.jogo .eq.marca::before{content:"";position:absolute;inset:0;background:var(--c);animation:marca .7s ease-out forwards;pointer-events:none}
+@keyframes marca{from{opacity:.75}to{opacity:0}}
+.campeao{text-align:center;background:var(--papel);color:var(--tinta);height:470px;display:flex;flex-direction:column;align-items:center;justify-content:center;margin-bottom:16px}
+.campeao .esc{width:250px;height:250px;font-size:70px;margin-bottom:20px}
+.campeao b{font:900 110px/1 var(--titulo)}
+.campeao span:last-child{font-size:40px}

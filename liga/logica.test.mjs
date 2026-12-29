@@ -18,6 +18,8 @@ test('chat: comandos e conversa', () => {
   assert.equal(i('j35'), null);
   assert.equal(i('Força Benfica 🦅').id, '1929');
   assert.equal(i('vitória').id, '5309');
+  assert.equal(i('Gil Vicente gil vicente GIL VICENTE').id, '3699');
+  assert.equal(i('golo porto').id, '437');
   assert.equal(i('o benfica joga mal'), null);
   assert.equal(i('boa noite'), null);
   assert.equal(i('20-1'), null);

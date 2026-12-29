@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campeonato do chat: overlay para TikTok</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Big+Shoulders+Display:wght@800;900&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="tela">
+  <div id="fundo"></div>
+  <div id="cab"><h1 id="titulo"></h1><p id="sub"></p></div>
+  <div id="palco"></div>
+  <div id="faixa"></div>
+</div>
+<script src="calendario.js"></script>
+<script src="logica.js"></script>
+<script src="ecra.js"></script>
+<script>
+/* Campeonato inventado: usa o calendário da Liga, mas quem marca os golos é o chat. */
+const num = (k, d) => { const v = Number(Q.get(k)); return Q.has(k) && v >= 0 ? v : d; };
+const DUR = Math.max(5, num('duracao', 90)) * 1000;       /* duração de cada jornada */
+const POR_GOLO = Math.max(1, num('mensagens', 1));        /* mensagens precisas para um golo */
+const ESPERA = num('espera', 2) * 1000;                   /* tempo entre golos da mesma pessoa */
+const FASES = { jogo: DUR, fim: 7000, tabela: 13000, marcadores: 9000, campeao: 30000 };
+const DEMO = !!Q.get('demo'), CHAVE = 'liga2627.campeonato';
+
+const vazio = () => ({ n: 1, fase: 'jogo', passou: 0, golos: {}, meio: {}, pessoas: {} });
+let E = vazio(), mudou = false, pausa = false, celulas = {}, ultima = {};
+if (!DEMO) try { const g = JSON.parse(localStorage.getItem(CHAVE)); if (g && FASES[g.fase] && g.n >= 1 && g.n <= 34) E = g; } catch {}
+setInterval(() => { if (mudou && !DEMO) try { localStorage.setItem(CHAVE, JSON.stringify(E)); } catch {} mudou = false; }, 1000);
+
+const lados = id => id.split('-');
+const marcador = id => E.golos[id] || (E.golos[id] = [0, 0]);
+/* resultados das jornadas 1 a n no formato que a classificação espera */
+function mapa(n) {
+  const m = {};
+  for (const id of CAL.slice(0, n).flat()) { const [casa, fora] = lados(id), [gc, gf] = E.golos[id] || [0, 0]; m[id] = { id, casa, fora, gc, gf, estado: 'fim' }; }
+  return m;
+}
+const tabela = n => L.classificacao(CAL, mapa(n), n);
+const lugares = t => Object.fromEntries(t.map(r => [r.id, r.pos]));
+const artilheiros = () => Object.values(E.pessoas).sort((a, b) => b.g - a.g);
+
+const CENAS = {
+  jogo() {
+    const c = el('div', 'cena'), pos = E.n > 1 ? lugares(tabela(E.n - 1)) : null;
+    celulas = {};
+    for (const id of CAL[E.n - 1]) {
+      const [a, b] = lados(id), r = el('b'), lug = x => pos && el('span', 'lug', pos[x] + '.º');
+      const ea = el('div', 'eq c', lug(a), nome(a), escudo(a)), eb = el('div', 'eq', escudo(b), nome(b), lug(b));
+      ea.style.setProperty('--c', L.EQUIPAS[a].cor); eb.style.setProperty('--c', L.EQUIPAS[b].cor);
+      c.append(el('div', 'jogo', ea, el('div', 'meio', r), eb));
+      celulas[a] = { id, i: 0, eq: ea, r }; celulas[b] = { id, i: 1, eq: eb, r };
+      escrever(celulas[a]);
+    }
+    cabecalho('Jornada ' + E.n); relogio();
+    return c;
+  },
+  fim() {
+    const c = CENAS.jogo();
+    cabecalho('Jornada ' + E.n, 'Resultados finais');
+    for (const k of Object.values(celulas)) { const g = marcador(k.id); if (g[k.i] < g[1 - k.i]) k.eq.classList.add('perde'); }
+    return c;
+  },
+  tabela() {
+    const t = tabela(E.n);
+    cabecalho('Classificação', `Após a jornada ${E.n} de 34`);
+    return cenaTabela(t, lugares(E.n > 1 ? tabela(E.n - 1) : t));
+  },
+  marcadores() {
+    cabecalho('Marcadores', 'Quem marcou mais no chat');
+    const c = el('div', 'cena'); listar(c, 10); return c;
+  },
+  campeao() {
+    const r = tabela(34)[0], c = el('div', 'cena');
+    cabecalho('Campeão', 'Fim do campeonato');
+    c.append(el('div', 'campeao', escudo(r.id), el('b', '', nome(r.id)), el('span', '', `${r.pts} pontos, ${r.gm} golos marcados`)));
+    listar(c, 5); return c;
+  },
+};
+function listar(c, n) {
+  artilheiros().slice(0, n).forEach((p, i) => c.append(el('div', 'adep', el('span', 'v lugar', i + 1 + '.'), el('span', 'chapa', escudo(p.c)), el('span', 'nome', p.nome), el('span', 'v', String(p.g)))));
+}
+function escrever(k) {
+  const g = marcador(k.id); k.r.textContent = g[0] + '-' + g[1];
+  k.r.className = k.r.textContent.length > 6 ? 'g' : '';
+}
+function relogio() {
+  const s = $('#sub'), j = E.fase === 'jogo';
+  s.className = j ? 'relogio' : '';
+  if (j) s.textContent = Math.min(90, Math.floor(90 * E.passou / DUR)) + "'";
+}
+function entrar(fase) {
+  E.fase = fase; E.passou = 0; mudou = true;
+  desenhar();
+}
+function desenhar() { $('#sub').className = ''; $('#palco').replaceChildren(CENAS[E.fase]()); }
+
+function avancar() {
+  if (E.fase === 'jogo') entrar('fim');
+  else if (E.fase === 'fim') entrar('tabela');
+  else if (E.fase === 'tabela' && E.n === 34) entrar('campeao');
+  else if (E.fase === 'tabela' && E.n % 5 === 0 && artilheiros().length) entrar('marcadores');
+  else if (E.fase === 'campeao') { E = vazio(); entrar('jogo'); }
+  else { E.n++; E.meio = {}; entrar('jogo'); }
+}
+let antes = Date.now();
+setInterval(() => {
+  const d = Math.min(2000, Date.now() - antes); antes = Date.now();
+  if (pausa) return;
+  E.passou += d; mudou = true;
+  if (E.passou >= FASES[E.fase]) avancar(); else if (E.fase === 'jogo') relogio();
+}, 200);
+
+let faixaEm = 0;
+function chat(ev) {
+  if (ev.tipo !== 'chat' || E.fase !== 'jogo' || pausa) return;
+  const c = L.interpretar(ev.texto);
+  if (!c || c.tipo !== 'clube') return;
+  const nick = Array.from(String(ev.nome || ev.uid || 'Alguém')).slice(0, 16).join(''), uid = String(ev.uid || nick), t = Date.now();
+  if (t - (ultima[uid] || 0) < ESPERA) return;
+  ultima[uid] = t; mudou = true;
+  const k = celulas[c.id];
+  E.meio[c.id] = (E.meio[c.id] || 0) + 1;
+  if (E.meio[c.id] < POR_GOLO) return;
+  E.meio[c.id] = 0;
+  marcador(k.id)[k.i]++; escrever(k);
+  const p = E.pessoas[uid] || (E.pessoas[uid] = { g: 0 }); p.nome = nick; p.c = c.id; p.g++;
+  k.eq.classList.remove('marca'); void k.eq.offsetWidth; k.eq.classList.add('marca');
+  if (t - faixaEm > 600) { faixaEm = t; acao(nick, ` marcou: ${nome(c.id)}`); }
+}
+function comando(c) {
+  if (c === 'pausa') pausa = true;
+  else if (c === 'auto') pausa = false;
+  else if (c === 'terminar') { if (E.fase === 'jogo') { pausa = false; entrar('fim'); } }
+  else if (c === 'novo') { E = vazio(); ultima = {}; pausa = false; entrar('jogo'); }
+}
+addEventListener('keydown', e => { const c = { p: 'pausa', a: 'auto', t: 'terminar' }[e.key]; if (c) comando(c); });
+
+iniciarFaixa([['Escreve o nome do teu ', 'clube', POR_GOLO > 1 ? ' para marcar golos' : ' e marca um golo'], ['Quem manda no campeonato é o ', 'chat', ''], ['Exemplo: escreve ', 'benfica', '']]);
+desenhar();
+ligar(chat, comando);
+if (DEMO) {
+  const T = ['benfica', 'benfica', 'porto', 'porto', 'sporting', 'sporting', 'braga', 'vitoria', 'gil vicente', 'famalicao', 'arouca', 'estoril', 'rio ave', 'nacional', 'maritimo', 'casa pia', 'alverca', 'viseu', 'moreirense', 'estrela', 'santa clara', 'boa noite'];
+  const N = ['Rita', 'Tiago', 'Bruna', 'Zé Pedro', 'Inês', 'Marco', 'Sofia', 'Duarte', 'Carla', 'Nuno'], x = a => a[Math.floor(Math.random() * a.length)];
+  setInterval(() => { const nome = x(N) + (1 + Math.floor(Math.random() * 9)); chat({ tipo: 'chat', uid: nome, nome, texto: x(T) }); }, 350);
+}
+</script>
+</body>
+</html>

@@ -6,7 +6,7 @@ import readline from 'node:readline/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const PASTA = path.dirname(fileURLToPath(import.meta.url));
-const FICHEIROS = { '/': 'index.html', '/index.html': 'index.html', '/painel': 'painel.html', '/calendario.js': 'calendario.js', '/logica.js': 'logica.js' };
+const FICHEIROS = { '/': 'index.html', '/index.html': 'index.html', '/campeonato': 'campeonato.html', '/painel': 'painel.html', '/estilo.css': 'estilo.css', '/ecra.js': 'ecra.js', '/calendario.js': 'calendario.js', '/logica.js': 'logica.js' };
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer/por.1/scoreboard?limit=200&dates=';
 const espera = ms => new Promise(r => setTimeout(r, ms));
 
@@ -64,7 +64,7 @@ export function criarServidor(porta) {
     }
     const f = FICHEIROS[url];
     if (!f) { r.writeHead(404).end(); return; }
-    r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+    r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript; charset=utf-8' : f.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/html; charset=utf-8', 'cache-control': 'no-store' });
     fs.createReadStream(path.join(PASTA, f)).pipe(r);
   });
   const pulso = setInterval(() => { for (const r of ecras) r.write(': \n\n'); }, 20000); pulso.unref();
@@ -106,6 +106,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try { await s.ouvir(); } catch (e) {
     console.error(e.code === 'EADDRINUSE' ? `A porta ${porta} já está ocupada. O servidor já está aberto noutra janela?` : e.message); process.exit(1);
   }
-  console.log(`\n  Overlay: http://localhost:${porta}/\n  Painel:  http://localhost:${porta}/painel\n\n  Deixa esta janela aberta durante a live.\n`);
+  console.log(`\n  Campeonato do chat: http://localhost:${porta}/campeonato\n  Resultados reais:   http://localhost:${porta}/\n  Painel:             http://localhost:${porta}/painel\n\n  Deixa esta janela aberta durante a live.\n`);
   await tiktok(u, s);
 }

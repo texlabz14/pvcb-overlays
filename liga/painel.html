@@ -24,17 +24,17 @@ p{margin:0 0 10px}
 <body><main>
 <h1>Painel da live</h1><p id="estado" role="status">A ligar...</p>
 <h2>Andamento</h2>
-<div class="g"><button class="f" data-c="auto">Automático</button><button data-c="pausa">Pausar aqui</button><button data-c="epoca">Época desde a J1</button></div>
-<h2>Mostrar</h2>
-<div class="g"><button data-c="atual">Jornada atual</button><button data-c="tabela">Classificação</button><button data-c="palpite">Palpites</button><button data-c="adeptos">Guerra de adeptos</button><button data-c="mestres">Mestres do palpite</button></div>
+<div class="g"><button class="f" data-c="auto">Continuar</button><button data-c="pausa">Pausar aqui</button></div>
+<h2>Campeonato do chat</h2>
+<div class="g"><button data-c="terminar">Terminar jornada</button><button class="x" id="novo">Novo campeonato</button></div>
+<h2>Resultados reais</h2>
+<div class="g"><button data-c="epoca">Época desde a J1</button><button data-c="atual">Jornada atual</button><button data-c="tabela">Classificação</button><button data-c="palpite">Palpites</button><button data-c="adeptos">Guerra de adeptos</button><button data-c="mestres">Mestres do palpite</button><button class="x" id="z">Zerar adeptos</button></div>
 <h2>Jornada</h2>
 <div class="g"><button data-c="menos">Anterior</button><button data-c="mais">Seguinte</button></div>
 <form id="ir" style="margin-top:10px"><input id="n" type="number" min="1" max="34" placeholder="1 a 34" aria-label="Número da jornada" required><button>Resultados</button><button type="button" id="cl">Classificação</button></form>
 <h2>Testar o chat</h2>
 <p>Escreve como se fosses um espectador: J5, benfica ou 2-1.</p>
 <form id="t"><input id="m" aria-label="Mensagem de teste" required><button>Enviar</button></form>
-<h2>Nova live</h2>
-<div class="g"><button class="x" id="z">Zerar guerra de adeptos</button></div>
 </main>
 <script>
 const $ = s => document.querySelector(s);
@@ -44,6 +44,7 @@ document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => cmd(b.datas
 $('#ir').onsubmit = e => { e.preventDefault(); cmd('jornada:' + $('#n').value); };
 $('#cl').onclick = () => { if ($('#ir').reportValidity()) cmd('tabela:' + $('#n').value); };
 $('#t').onsubmit = e => { e.preventDefault(); post({ tipo: 'chat', uid: 'painel', nome: 'Teste', texto: $('#m').value }); $('#m').value = ''; };
+$('#novo').onclick = () => { if (confirm('Apagar este campeonato e começar outro na jornada 1?')) cmd('novo'); };
 $('#z').onclick = () => { if (confirm('Apagar todos os pontos da guerra de adeptos?')) cmd('zerar'); };
 async function estado() { try { $('#estado').textContent = (await (await fetch('/estado')).json()).texto; } catch { $('#estado').textContent = 'O servidor está desligado'; } }
 estado(); setInterval(estado, 4000);

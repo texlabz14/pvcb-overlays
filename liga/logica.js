@@ -28,8 +28,9 @@
 
   function clube(txt) {
     let s = limpar(txt).replace(/[:–-]/g, ' ').replace(/\s+/g, ' ').trim();
+    s = s.replace(/^(.+?)(?: \1)+$/, '$1'); /* "benfica benfica benfica" */
     if (ALIAS[s]) return ALIAS[s];
-    s = s.replace(/^((forca|viva|sou|eu|allez|vamos|bora|do|da|de|o|a|pelo|somos)\s+)+/, '');
+    s = s.replace(/^((golo|forca|viva|sou|eu|allez|vamos|bora|do|da|de|o|a|pelo|somos)\s+)+/, '');
     return ALIAS[s] || null;
   }
 
